@@ -4,8 +4,8 @@ export const site = {
   tagline: "Our private Valheim server.",
   description: "Private Valheim server for a small group of friends.",
   world: "Valhaven", // TODO: world name
-  address: "YOUR.SERVER.IP:2456", // TODO: real IP:port
-  password: "your-password", // TODO: real password
+  address: "148.113.9.46:28136",
+  password: "Ask an admin on Discord",
 };
 
 export const navLinks = [

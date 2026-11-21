@@ -247,7 +247,7 @@ export default async function Home() {
                 {[
                   ["World", site.world, false],
                   ["Address", site.address, true],
-                  ["Password", site.password, true],
+                  ["Password", site.password, false],
                 ].map(([label, value, copy]) => (
                   <div
                     key={label as string}
