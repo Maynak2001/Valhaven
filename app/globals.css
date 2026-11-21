@@ -1,0 +1,393 @@
+@import "tailwindcss";
+
+/* Norse (the Valheim font). Not on Google Fonts, so put the files in
+   public/fonts/. Until they exist the stand-in fonts below are used. */
+@font-face {
+  font-family: "Norse";
+  src: url("/fonts/Norse.otf") format("opentype");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Norse";
+  src: url("/fonts/Norsebold.otf") format("opentype");
+  font-weight: 700;
+  font-display: swap;
+}
+
+/* Charcoal, white and red, like the official Valheim site. */
+@theme inline {
+  --color-ink: #0f1213;
+  --color-char: #171b1c;
+  --color-card: #050606;
+  --color-line: #3b4142;
+  --color-red: #b9271d;
+  --color-red-bright: #de3a2d;
+  --color-ash: #b4b8b8;
+  --color-paper: #f3f3f0;
+
+  --font-sans: var(--font-roboto);
+  --font-display: "Norse", var(--font-saira);
+}
+
+:root {
+  --norse: "Norse", var(--font-saira), sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 1rem;
+}
+
+body {
+  position: relative;
+  background-color: var(--color-ink);
+  background-image:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .055 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
+    radial-gradient(ellipse at 50% 0%, #1c2224 0%, var(--color-ink) 70%);
+  color: var(--color-ash);
+  font-family: var(--font-roboto), system-ui, sans-serif;
+  font-weight: 300;
+  line-height: 1.7;
+}
+
+::selection {
+  background: rgba(185, 39, 29, 0.6);
+  color: #fff;
+}
+
+/* Display type: thin, condensed, uppercase. */
+.font-display {
+  text-transform: uppercase;
+}
+
+/* Small section label with a line trailing off to the right. */
+.label {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font-family: var(--norse);
+  font-size: 0.8rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--color-paper);
+}
+.label::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: linear-gradient(90deg, var(--color-line), transparent);
+}
+
+/* Giant section heading. */
+.h-rune {
+  font-family: var(--norse);
+  font-weight: 400;
+  text-transform: uppercase;
+  color: var(--color-paper);
+  line-height: 0.98;
+  letter-spacing: 0.01em;
+}
+
+/* White wordmark, like the Valheim logo: solid white, soft dark shadow. */
+.logo-silver {
+  font-family: "Norse", var(--font-logo), var(--font-saira), serif;
+  letter-spacing: 0.02em;
+  color: #fff;
+  background-image: linear-gradient(180deg, #ffffff 0%, #f1f6fa 60%, #cfdde8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45));
+}
+
+/* Buttons. */
+.btn-red,
+.btn-grey,
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.9rem;
+  font-family: var(--norse);
+  font-weight: 400;
+  font-size: 1rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #fff;
+  transition: filter 0.15s, background 0.15s;
+}
+/* Red with a wood-grain streak texture, like the official buttons. */
+.btn-red {
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0) 0 5px,
+      rgba(0, 0, 0, 0.1) 5px 6px,
+      rgba(255, 255, 255, 0.05) 6px 9px
+    ),
+    linear-gradient(180deg, #e0432a, #a31f0e);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+    0 4px 14px rgba(0, 0, 0, 0.45);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+.btn-ghost {
+  background: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(2px);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+.btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+.btn-red:hover {
+  filter: brightness(1.18);
+}
+.btn-grey {
+  background: #3a3f41;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+.btn-grey:hover {
+  background: #4a5052;
+}
+.btn-sm {
+  padding: 0.4rem 1.1rem;
+  font-size: 0.85rem;
+}
+
+/* Black content card, like the news cards. */
+.card {
+  background: var(--color-card);
+  border: 1px solid #14181a;
+  transition: border-color 0.2s, transform 0.2s;
+}
+.card:hover {
+  border-color: var(--color-line);
+  transform: translateY(-3px);
+}
+
+/* Same look as .card but for forms and lists: no hover lift. */
+.panel {
+  background: var(--color-card);
+  border: 1px solid #1a1f21;
+}
+
+/* Splash screen. */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+  opacity: 1;
+  transition: opacity 0.7s ease;
+}
+.splash-out {
+  opacity: 0;
+  pointer-events: none;
+}
+.splash-glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 45%, #1c2a2d 0%, #000 65%);
+  animation: splash-breathe 3s ease-in-out infinite;
+}
+.splash-logo {
+  animation: splash-rise 1.2s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.splash-bar {
+  width: min(16rem, 60vw);
+  height: 2px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  animation: splash-fade 0.8s 0.5s both;
+}
+.splash-bar span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--color-red), var(--color-red-bright));
+  transform-origin: left;
+  animation: splash-load 2.3s 0.3s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+.splash-text {
+  animation: splash-fade 0.8s 0.7s both;
+}
+@keyframes splash-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes splash-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes splash-load {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes splash-breathe {
+  0%,
+  100% {
+    opacity: 0.8;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash,
+  .splash-glow,
+  .splash-logo,
+  .splash-bar,
+  .splash-bar span,
+  .splash-text {
+    animation: none;
+    transition: none;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+  .card {
+    transition: none;
+  }
+}
+
+/* Sword mouse cursor. The hotspot (2 2) is the tip of the blade. */
+html {
+  cursor: url("/cursors/sword-32.png") 1 1, auto;
+}
+a,
+button,
+summary,
+label,
+select,
+[role="button"],
+[role="tab"] {
+  cursor: url("/cursors/sword-32.png") 1 1, pointer;
+}
+
+/* Never let one wide element make the whole page scroll sideways on phones. */
+body {
+  overflow-x: clip;
+}
+
+/* Stop the page scrolling behind an open pop-up. */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
+/* Boss pop-up: fades and rises in. */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+.boss-dialog[open] {
+  animation: pop-in 0.22s ease-out;
+}
+.boss-dialog[open]::backdrop {
+  animation: fade-in 0.22s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .boss-dialog[open],
+  .boss-dialog[open]::backdrop {
+    animation: none;
+  }
+}
+
+/* Boss pop-up width. */
+.boss-dialog {
+  width: min(56rem, calc(100vw - 1.5rem));
+  height: min(60rem, 96dvh); /* same size for every boss */
+}
+
+/* Pop-up layout: picture on top, text fills the rest, prev/next pinned at the bottom. */
+.boss-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.boss-dialog > div:first-child {
+  flex-shrink: 0;
+}
+.boss-dialog > div:last-child {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+/* Pop-up picture: tall, with only a short fade at the bottom so most of it shows. */
+.boss-hero {
+  /* Picture shows about 90% of its height; on short screens it is capped
+     and a little is cut from the sides instead. */
+  aspect-ratio: 1376 / 691;
+  max-height: 62dvh;
+}
+.boss-fade {
+  background: linear-gradient(to top, #0d1113 0%, transparent 8%);
+}
+.boss-title {
+  padding-bottom: 0.6rem;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.95);
+}
+
+/* Picture and name stay put; only the text under them scrolls (no scroll bar). */
+.boss-dialog {
+  overflow: hidden;
+}
+.boss-dialog > div:last-child {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.boss-dialog > div:last-child::-webkit-scrollbar {
+  display: none;
+}
+
+/* Round arrow buttons floating on the sides of the pop-up picture. */
+.boss-arrow {
+  position: absolute;
+  top: 40%;
+  display: flex;
+  width: 2.75rem;
+  height: 2.75rem;
+  transform: translateY(-50%);
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(243, 243, 240, 0.25);
+  border-radius: 9999px;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(4px);
+  color: var(--color-paper);
+  font-size: 2rem;
+  line-height: 1;
+  padding-bottom: 0.2rem;
+  transition: background 0.2s, border-color 0.2s, transform 0.2s;
+}
+.boss-arrow:hover {
+  background: rgba(0, 0, 0, 0.8);
+  border-color: rgba(243, 243, 240, 0.7);
+  transform: translateY(-50%) scale(1.08);
+}
