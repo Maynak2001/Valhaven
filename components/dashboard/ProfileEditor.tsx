@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useState } from "react";
 import { removePhoto, setRibbon, uploadPhoto } from "@/app/actions";
+import DiscordPhotoButton from "@/components/dashboard/DiscordPhotoButton";
 import Badge from "@/components/dashboard/Badge";
 import PhotoUploader from "@/components/dashboard/PhotoUploader";
 import ProfileForm from "@/components/dashboard/ProfileForm";
@@ -25,6 +26,7 @@ export default function ProfileEditor({
   isAdmin,
   ribbon: savedRibbon,
   photoUrl,
+  discordPhoto,
 }: {
   name: string;
   role: string;
@@ -32,6 +34,7 @@ export default function ProfileEditor({
   isAdmin: boolean;
   ribbon: string;
   photoUrl: string | null;
+  discordPhoto: boolean; // the player has a Discord profile picture
 }) {
   const [tab, setTab] = useState<Tab>("details");
   const [name, setName] = useState(initialName);
@@ -126,6 +129,7 @@ export default function ProfileEditor({
               aspect="aspect-[16/10]"
               hint="Wide frame (16 to 10). You can move and zoom it after choosing."
             />
+            <DiscordPhotoButton available={discordPhoto} />
           </div>
         </div>
 

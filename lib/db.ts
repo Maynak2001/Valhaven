@@ -33,6 +33,43 @@ const SCHEMA = `
     updated INTEGER NOT NULL,
     PRIMARY KEY (user_id, name)
   );
+  CREATE TABLE IF NOT EXISTS screenshots (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    caption    TEXT NOT NULL DEFAULT '',
+    image      BLOB NOT NULL, -- JPEG, already shrunk by the browser
+    created_at INTEGER NOT NULL -- ms since epoch
+  );
+  CREATE TABLE IF NOT EXISTS achievements (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    key     TEXT NOT NULL,
+    at      INTEGER NOT NULL, -- ms since epoch
+    PRIMARY KEY (user_id, key)
+  );
+  CREATE TABLE IF NOT EXISTS server_samples (
+    at      INTEGER PRIMARY KEY, -- ms since epoch
+    up      INTEGER NOT NULL,    -- 1 online, 0 offline
+    players INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS polls (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    question   TEXT NOT NULL,
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at INTEGER NOT NULL,
+    closed     INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE TABLE IF NOT EXISTS poll_options (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    poll_id INTEGER NOT NULL REFERENCES polls(id) ON DELETE CASCADE,
+    text    TEXT NOT NULL,
+    pos     INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS poll_votes (
+    poll_id   INTEGER NOT NULL REFERENCES polls(id) ON DELETE CASCADE,
+    user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    option_id INTEGER NOT NULL REFERENCES poll_options(id) ON DELETE CASCADE,
+    PRIMARY KEY (poll_id, user_id)
+  );
   CREATE TABLE IF NOT EXISTS kv (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -79,6 +116,9 @@ async function migrate() {
   for (const [name, type] of [
     ["sync_token_hash", "TEXT"],
     ["main_character", "TEXT"], // which character the dashboard shows for this user
+    ["discord_avatar", "TEXT"], // Discord avatar hash, from the last login
+    ["photo_discord", "INTEGER"], // 1 when the current photo came from Discord
+    ["steam_id", "TEXT"], // 17 digit Steam id, to show Valheim achievements
   ] as const) {
     if (!have.has(name)) await client.execute(`ALTER TABLE users ADD COLUMN ${name} ${type}`);
   }
@@ -91,7 +131,7 @@ async function migrate() {
 // Bump this when migrate() changes. The flag lives on globalThis and survives
 // hot reloads, so without a new number a running dev server would skip the
 // new migration.
-const MIGRATION_VERSION = 8;
+const MIGRATION_VERSION = 11;
 
 function ready() {
   const done = (g.__valhavenReady ??= {});
@@ -100,7 +140,7 @@ function ready() {
 
 /** User columns without the image blob, so ordinary queries stay small. */
 export const USER_COLS =
-  "id, discord_id, username, display_name, role_title, note, is_admin, approved, created_at, image_updated, ribbon, main_character";
+  "id, discord_id, username, display_name, role_title, note, is_admin, approved, created_at, image_updated, ribbon, main_character, discord_avatar, photo_discord, steam_id";
 
 /** All rows of a query. */
 export async function query<T>(sql: string, args: InArgs = []): Promise<T[]> {
@@ -136,4 +176,7 @@ export type UserRow = {
   image_updated: number | null; // set when the user has a photo
   ribbon: string | null; // dashboard ribbon colour, see lib/ribbons.ts
   main_character: string | null; // chosen by the player, see lib/skills.ts
+  discord_avatar: string | null; // Discord avatar hash
+  photo_discord: number | null; // 1 when the photo was taken from Discord
+  steam_id: string | null; // set when the player connected Steam
 };

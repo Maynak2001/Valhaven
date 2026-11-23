@@ -8,8 +8,10 @@ import { slug } from "@/lib/assets";
 import { requireAdmin, requireMember } from "@/lib/auth";
 import { RIBBONS } from "@/lib/ribbons";
 import { logActivity } from "@/lib/activity";
+import { fetchDiscordPhoto } from "@/lib/discord-avatar";
 import { notifyDiscord, safe } from "@/lib/discord";
 import { queryOne, run } from "@/lib/db";
+import { resolveSteamProfile } from "@/lib/steam";
 import { newSyncToken } from "@/lib/sync-token";
 import { SESSION_COOKIE } from "@/lib/session";
 import { bosses } from "@/lib/site";
@@ -61,7 +63,7 @@ export async function uploadPhoto(
   if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) {
     return { ok: false, message: "Only JPEG pictures are accepted." };
   }
-  await run("UPDATE users SET image = ?, image_updated = ? WHERE id = ?", [
+  await run("UPDATE users SET image = ?, image_updated = ?, photo_discord = 0 WHERE id = ?", [
     bytes,
     Date.now(),
     user.id,
@@ -73,11 +75,33 @@ export async function uploadPhoto(
 
 export async function removePhoto() {
   const user = await requireMember();
-  await run("UPDATE users SET image = NULL, image_updated = NULL WHERE id = ?", [
+  await run("UPDATE users SET image = NULL, image_updated = NULL, photo_discord = 0 WHERE id = ?", [
     user.id,
   ]);
   updateTag("crew");
   revalidatePath("/dashboard");
+}
+
+// Takes the photo from the player's Discord profile again.
+export async function takeDiscordPhoto(): Promise<FormState> {
+  const user = await requireMember();
+  const bytes = await fetchDiscordPhoto(user.discord_id, user.discord_avatar);
+  if (!bytes) {
+    return {
+      ok: false,
+      message: user.discord_avatar
+        ? "Could not get your Discord photo right now. Try again in a minute."
+        : "Your Discord account has no profile picture. Log out and in again after setting one.",
+    };
+  }
+  await run("UPDATE users SET image = ?, image_updated = ?, photo_discord = 1 WHERE id = ?", [
+    bytes,
+    Date.now(),
+    user.id,
+  ]);
+  updateTag("crew");
+  revalidatePath("/dashboard");
+  return { ok: true, message: "Now using your Discord photo." };
 }
 
 export async function setRibbon(formData: FormData) {
@@ -205,7 +229,7 @@ export async function manageMember(formData: FormData) {
 export async function createEvent(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireAdmin();
   const title = text(formData.get("title"), 80);
-  const note = text(formData.get("note"), 200);
+  const note = text(formData.get("note"), 1500).replace(/\r\n/g, "\n");
   const when = Number(formData.get("when")); // ms since epoch, made in the browser
   if (!title) return { ok: false, message: "Give the event a name." };
   if (!Number.isFinite(when) || when < Date.now() - 3600_000) {
@@ -221,7 +245,7 @@ export async function createEvent(_prev: FormState, formData: FormData): Promise
   after(() =>
     notifyDiscord(
       `📅 **${safe(title)}**: <t:${Math.floor(when / 1000)}:F> (<t:${Math.floor(when / 1000)}:R>)${note ? `
-> ${safe(note)}` : ""}
+${note.split("\n").map((l) => `> ${safe(l)}`).join("\n")}` : ""}
 Say if you are coming on the Valhaven dashboard.`,
     ),
   );
@@ -252,5 +276,212 @@ export async function rsvp(formData: FormData) {
      ON CONFLICT(event_id, user_id) DO UPDATE SET status = excluded.status`,
     [id, user.id, status],
   );
+  revalidatePath("/dashboard");
+}
+
+// ---- screenshots ----
+
+const MAX_SHOT_BYTES = 900_000; // the browser shrinks the picture before sending
+const MAX_SHOTS_PER_PLAYER = 40;
+
+export async function addScreenshot(_prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireMember();
+  const file = formData.get("photo");
+  const caption = text(formData.get("caption"), 120);
+  if (!(file instanceof File) || file.size === 0) {
+    return { ok: false, message: "Choose a screenshot first." };
+  }
+  if (file.size > MAX_SHOT_BYTES) {
+    return { ok: false, message: "That picture is too large." };
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) {
+    return { ok: false, message: "Only pictures are accepted (JPG, PNG, WebP)." };
+  }
+  const mine = await queryOne<{ n: number }>(
+    "SELECT COUNT(*) AS n FROM screenshots WHERE user_id = ?",
+    [user.id],
+  );
+  if ((mine?.n ?? 0) >= MAX_SHOTS_PER_PLAYER) {
+    return { ok: false, message: `You can keep ${MAX_SHOTS_PER_PLAYER} screenshots. Delete an old one first.` };
+  }
+  await run(
+    "INSERT INTO screenshots (user_id, caption, image, created_at) VALUES (?, ?, ?, ?)",
+    [user.id, caption, bytes, Date.now()],
+  );
+  await logActivity(user.id, `${user.display_name} added a screenshot`);
+  updateTag("screenshots");
+  revalidatePath("/dashboard");
+  return { ok: true, message: "Screenshot added." };
+}
+
+// The player who added it, or any admin.
+export async function deleteScreenshot(formData: FormData) {
+  const user = await requireMember();
+  const id = Number(formData.get("id"));
+  if (!Number.isInteger(id)) return;
+  const row = await queryOne<{ user_id: number | null }>(
+    "SELECT user_id FROM screenshots WHERE id = ?",
+    [id],
+  );
+  if (!row) return;
+  if (row.user_id !== user.id && !user.is_admin) return;
+  await run("DELETE FROM screenshots WHERE id = ?", [id]);
+  updateTag("screenshots");
+  revalidatePath("/dashboard");
+}
+
+// ---- announcement (admin) ----
+
+export async function setAnnouncement(_prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireAdmin();
+  const message = text(formData.get("text"), 500).replace(/\r\n/g, "\n");
+  if (!message) return { ok: false, message: "Write the announcement first." };
+  const old = await queryOne<{ value: string }>("SELECT value FROM kv WHERE key = 'announcement'");
+  let same = false;
+  try {
+    same = !!old && (JSON.parse(old.value) as { text: string }).text === message;
+  } catch {}
+  await run(
+    "INSERT INTO kv (key, value) VALUES ('announcement', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    [JSON.stringify({ text: message, by: user.display_name, at: Date.now() })],
+  );
+  if (!same) {
+    await logActivity(user.id, `${user.display_name} posted an announcement`);
+    after(() =>
+      notifyDiscord(
+        `📣 **Announcement** from ${safe(user.display_name)}\n${message
+          .split("\n")
+          .map((l) => `> ${safe(l)}`)
+          .join("\n")}`,
+      ),
+    );
+  }
+  revalidatePath("/dashboard");
+  return { ok: true, message: "Posted." };
+}
+
+export async function clearAnnouncement() {
+  const user = await requireAdmin();
+  await run("DELETE FROM kv WHERE key = 'announcement'");
+  await logActivity(user.id, `${user.display_name} removed the announcement`);
+  revalidatePath("/dashboard");
+}
+
+// ---- polls ----
+
+const MAX_OPEN_POLLS = 5;
+
+// Admin only. Options come as one per line, 2 to 6 of them.
+export async function createPoll(_prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireAdmin();
+  const question = text(formData.get("question"), 120);
+  const options = [
+    ...new Set(
+      String(formData.get("options") ?? "")
+        .split(/\r?\n/)
+        .map((l) => l.trim().slice(0, 60))
+        .filter(Boolean),
+    ),
+  ].slice(0, 6);
+  if (!question) return { ok: false, message: "Write the question." };
+  if (options.length < 2) {
+    return { ok: false, message: "Give at least two different options, one per line." };
+  }
+  const open = await queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM polls WHERE closed = 0");
+  if ((open?.n ?? 0) >= MAX_OPEN_POLLS) {
+    return { ok: false, message: `${MAX_OPEN_POLLS} polls are open already. Close one first.` };
+  }
+  const poll = await queryOne<{ id: number }>(
+    "INSERT INTO polls (question, created_by, created_at) VALUES (?, ?, ?) RETURNING id",
+    [question, user.id, Date.now()],
+  );
+  if (!poll) return { ok: false, message: "Could not save the poll." };
+  for (const [pos, option] of options.entries()) {
+    await run("INSERT INTO poll_options (poll_id, text, pos) VALUES (?, ?, ?)", [
+      poll.id,
+      option,
+      pos,
+    ]);
+  }
+  await logActivity(user.id, `${user.display_name} started a poll: ${question}`);
+  after(() =>
+    notifyDiscord(
+      `🗳️ **New poll:** ${safe(question)}\n${options
+        .map((o, i) => `${i + 1}. ${safe(o)}`)
+        .join("\n")}\nVote on the Valhaven dashboard.`,
+    ),
+  );
+  revalidatePath("/dashboard");
+  return { ok: true, message: "Poll started." };
+}
+
+// One vote per player per poll. Voting again changes it.
+export async function votePoll(formData: FormData) {
+  const user = await requireMember();
+  const pollId = Number(formData.get("poll_id"));
+  const optionId = Number(formData.get("option_id"));
+  if (!Number.isInteger(pollId) || !Number.isInteger(optionId)) return;
+  const ok = await queryOne(
+    `SELECT 1 FROM poll_options o JOIN polls p ON p.id = o.poll_id
+     WHERE o.id = ? AND p.id = ? AND p.closed = 0`,
+    [optionId, pollId],
+  );
+  if (!ok) return;
+  await run(
+    `INSERT INTO poll_votes (poll_id, user_id, option_id) VALUES (?, ?, ?)
+     ON CONFLICT(poll_id, user_id) DO UPDATE SET option_id = excluded.option_id`,
+    [pollId, user.id, optionId],
+  );
+  revalidatePath("/dashboard");
+}
+
+// Close (no more votes) or open again.
+export async function togglePoll(formData: FormData) {
+  const user = await requireAdmin();
+  const id = Number(formData.get("id"));
+  if (!Number.isInteger(id)) return;
+  const poll = await queryOne<{ question: string; closed: number }>(
+    "SELECT question, closed FROM polls WHERE id = ?",
+    [id],
+  );
+  if (!poll) return;
+  await run("UPDATE polls SET closed = ? WHERE id = ?", [poll.closed ? 0 : 1, id]);
+  await logActivity(
+    user.id,
+    `${user.display_name} ${poll.closed ? "reopened" : "closed"} the poll: ${poll.question}`,
+  );
+  revalidatePath("/dashboard");
+}
+
+export async function deletePoll(formData: FormData) {
+  await requireAdmin();
+  const id = Number(formData.get("id"));
+  if (!Number.isInteger(id)) return;
+  await run("DELETE FROM polls WHERE id = ?", [id]);
+  revalidatePath("/dashboard");
+}
+
+// ---- Steam (Valheim achievements) ----
+
+export async function linkSteam(_prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireMember();
+  const found = await resolveSteamProfile(text(formData.get("profile"), 200));
+  if ("error" in found) return { ok: false, message: found.error };
+  const taken = await queryOne<{ display_name: string }>(
+    "SELECT display_name FROM users WHERE steam_id = ? AND id != ?",
+    [found.id, user.id],
+  );
+  if (taken) {
+    return { ok: false, message: `That Steam profile is already connected to ${taken.display_name}.` };
+  }
+  await run("UPDATE users SET steam_id = ? WHERE id = ?", [found.id, user.id]);
+  revalidatePath("/dashboard");
+  return { ok: true, message: `Connected${found.name ? ` as ${found.name}` : ""}.` };
+}
+
+export async function unlinkSteam() {
+  const user = await requireMember();
+  await run("UPDATE users SET steam_id = NULL WHERE id = ?", [user.id]);
   revalidatePath("/dashboard");
 }

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { after } from "next/server";
 import { logActivity } from "@/lib/activity";
+import { revalidateTag } from "next/cache";
+import { fetchDiscordPhoto } from "@/lib/discord-avatar";
 import { notifyDiscord, safe } from "@/lib/discord";
 import { queryOne, run } from "@/lib/db";
 import { SESSION_COOKIE, cookieOptions, createSessionValue } from "@/lib/session";
@@ -42,6 +44,7 @@ export async function GET(req: NextRequest) {
     id: string;
     username: string;
     global_name?: string | null;
+    avatar?: string | null;
   };
 
   // The very first person to log in, or anyone listed in ADMIN_DISCORD_IDS,
@@ -80,6 +83,28 @@ export async function GET(req: NextRequest) {
     await logActivity(user.id, makeAdmin ? `${shown} joined as admin` : `${shown} asked to join`);
     if (!makeAdmin) {
       after(() => notifyDiscord(`👋 **${safe(shown)}** asked to join. An admin can approve them on the dashboard.`));
+    }
+  }
+  // Discord photo: used when the player has no photo of their own, and kept up
+  // to date while they have not replaced it.
+  const me2 = await queryOne<{
+    image_updated: number | null;
+    photo_discord: number | null;
+    discord_avatar: string | null;
+  }>("SELECT image_updated, photo_discord, discord_avatar FROM users WHERE id = ?", [user.id]);
+  const avatar = me.avatar ?? null;
+  if (me2 && avatar !== me2.discord_avatar) {
+    await run("UPDATE users SET discord_avatar = ? WHERE id = ?", [avatar, user.id]);
+  }
+  const noPhoto = !me2?.image_updated;
+  if (avatar && me2 && (noPhoto || (me2.photo_discord === 1 && avatar !== me2.discord_avatar))) {
+    const bytes = await fetchDiscordPhoto(me.id, avatar);
+    if (bytes) {
+      await run(
+        "UPDATE users SET image = ?, image_updated = ?, photo_discord = 1 WHERE id = ?",
+        [bytes, Date.now(), user.id],
+      );
+      revalidateTag("crew", "max");
     }
   }
   const session = createSessionValue(user.id);

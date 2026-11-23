@@ -47,3 +47,23 @@ export async function getCrew() {
     image: r.image_updated ? `/api/crew-image/${r.id}?v=${r.image_updated}` : null,
   }));
 }
+
+export type ScreenshotRow = {
+  id: number;
+  user_id: number | null;
+  caption: string;
+  created_at: number;
+  by: string | null;
+};
+
+// Newest first. The pictures themselves come from /api/screenshot/<id>.
+export async function getScreenshots(): Promise<ScreenshotRow[]> {
+  "use cache";
+  cacheTag("screenshots");
+  cacheLife("hours");
+  return query<ScreenshotRow>(
+    `SELECT s.id, s.user_id, s.caption, s.created_at, u.display_name AS by
+     FROM screenshots s LEFT JOIN users u ON u.id = s.user_id
+     ORDER BY s.id DESC LIMIT 80`,
+  );
+}

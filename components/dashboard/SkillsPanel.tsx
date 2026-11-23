@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   GROUP_INFO,
   SKILL_NAMES,
@@ -19,38 +20,6 @@ export type SkillCardData = {
 
 const ORDER: SkillGroup[] = ["combat", "gathering", "movement", "other"];
 
-// "Crew records": for every skill, who has the highest level. Only skills
-// that somebody has actually trained (level 1 or more).
-function Records({ cards }: { cards: SkillCardData[] }) {
-  const best = new Map<number, { level: number; who: string }>();
-  for (const c of cards) {
-    for (const s of c.skills) {
-      const cur = best.get(s.type);
-      if (s.level >= 1 && (!cur || s.level > cur.level)) {
-        best.set(s.type, { level: s.level, who: c.name });
-      }
-    }
-  }
-  const list = [...best.entries()].sort((a, b) => b[1].level - a[1].level).slice(0, 8);
-  if (list.length === 0) return null;
-  return (
-    <div className="mb-6">
-      <p className="mb-3 text-xs uppercase tracking-[0.25em] text-ash/60">Crew records</p>
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {list.map(([type, r]) => (
-          <li key={type} className="panel border-t-2 border-t-paper/30 p-3">
-            <p className="text-xs uppercase tracking-[0.15em] text-ash/60">{skillName(type)}</p>
-            <p className="font-display mt-1 text-3xl leading-none text-paper">
-              {Math.floor(r.level)}
-            </p>
-            <p className="mt-1 truncate text-xs text-ash/70">{r.who}</p>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 function Card({ c: raw }: { c: SkillCardData }) {
   // Skills we do not know the name of are hidden until they have a level.
   const c = { ...raw, skills: raw.skills.filter((s) => SKILL_NAMES[s.type] || s.level >= 1) };
@@ -61,7 +30,9 @@ function Card({ c: raw }: { c: SkillCardData }) {
       <div className="flex items-center gap-3">
         {c.avatar}
         <div className="min-w-0 flex-1">
-          <p className="font-display truncate text-xl text-paper">{c.name}</p>
+          <Link href={`/crew/${c.id}`} className="font-display block truncate text-xl text-paper hover:text-red-bright">
+            {c.name}
+          </Link>
           <p className="truncate text-xs text-ash/50">
             {c.character}
             {c.characters > 1 ? ` · ${c.characters} characters` : ""} · synced{" "}
@@ -121,8 +92,7 @@ export default function SkillsPanel({ cards }: { cards: SkillCardData[] }) {
   }
   return (
     <>
-      <Records cards={cards} />
-      <ul className="grid gap-5 lg:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {cards.map((c) => (
           <Card key={c.id} c={c} />
         ))}

@@ -3,17 +3,32 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { logout, manageMember, setMainCharacter, toggleBoss } from "@/app/actions";
+import Avatar from "@/components/dashboard/Avatar";
 import Badge from "@/components/dashboard/Badge";
+import SectionTitle from "@/components/dashboard/SectionTitle";
 import ProfileEditor from "@/components/dashboard/ProfileEditor";
 import ProfileHeader from "@/components/dashboard/ProfileHeader";
 import ActivityFeed from "@/components/dashboard/ActivityFeed";
+import AchievementsPanel from "@/components/dashboard/AchievementsPanel";
+import AnnouncementBanner from "@/components/dashboard/AnnouncementBanner";
+import SteamAchievements from "@/components/dashboard/SteamAchievements";
+import SteamLink from "@/components/dashboard/SteamLink";
+import PollsPanel, { type PollData } from "@/components/dashboard/PollsPanel";
+import UptimeChart from "@/components/dashboard/UptimeChart";
+import Leaderboard from "@/components/dashboard/Leaderboard";
+import ScreenshotGallery from "@/components/ScreenshotGallery";
+import ScreenshotUploader from "@/components/dashboard/ScreenshotUploader";
 import EventsPanel, { type EventData } from "@/components/dashboard/EventsPanel";
 import ServerStatus from "@/components/dashboard/ServerStatus";
 import SkillsPanel from "@/components/dashboard/SkillsPanel";
 import SyncCard from "@/components/dashboard/SyncCard";
 import SubmitButton from "@/components/dashboard/SubmitButton";
 import { firstImage, slug } from "@/lib/assets";
+import { getAnnouncement } from "@/lib/announcement";
 import { getCurrentUser } from "@/lib/auth";
+import { getScreenshots } from "@/lib/data";
+import { loadBadges } from "@/lib/player-badges";
+import { steamConfigured } from "@/lib/steam";
 import { query, USER_COLS, type UserRow } from "@/lib/db";
 import { getRibbon } from "@/lib/ribbons";
 import { parseSkills } from "@/lib/skills";
@@ -44,51 +59,6 @@ function DashboardSkeleton() {
       </div>
       <div className="h-80 bg-white/5" />
     </div>
-  );
-}
-
-function SectionTitle({
-  children,
-  hint,
-}: {
-  children: React.ReactNode;
-  hint?: string;
-}) {
-  return (
-    <div className="mb-6">
-      <h2 className="font-display text-2xl tracking-[0.2em] text-paper sm:text-3xl">
-        {children}
-      </h2>
-      {hint && <p className="mt-1 text-sm text-ash/60">{hint}</p>}
-      <div className="mt-3 h-px bg-gradient-to-r from-paper/30 to-transparent" />
-    </div>
-  );
-}
-
-function Avatar({
-  user,
-  size = "h-12 w-12 text-xl",
-  square,
-}: {
-  user: UserRow;
-  size?: string;
-  square?: boolean; // the parent already clips it to a circle
-}) {
-  const shape = square ? "" : "rounded-full ring-1 ring-white/20";
-  return user.image_updated ? (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={`/api/crew-image/${user.id}?v=${user.image_updated}`}
-      alt=""
-      className={`${size} shrink-0 object-cover ${shape}`}
-    />
-  ) : (
-    <span
-      className={`${size} font-display flex shrink-0 items-center justify-center bg-[#1b2a2f] text-paper ${square ? "" : "rounded-full ring-1 ring-white/15"}`}
-      aria-hidden="true"
-    >
-      {user.display_name.trim()[0]?.toUpperCase()}
-    </span>
   );
 }
 
@@ -174,6 +144,41 @@ async function Dashboard() {
   const activityRows = await query<{ id: number; at: number; text: string }>(
     "SELECT id, at, text FROM activity ORDER BY id DESC LIMIT 15",
   );
+  const [announcement, shots] = await Promise.all([getAnnouncement(), getScreenshots()]);
+  const crewList = await query<UserRow>(
+    `SELECT ${USER_COLS} FROM users WHERE approved = 1 ORDER BY is_admin DESC, id`,
+  );
+  const pollRows = await query<{ id: number; question: string; closed: number; by: string | null }>(
+    `SELECT p.id, p.question, p.closed, u.display_name AS by
+     FROM polls p LEFT JOIN users u ON u.id = p.created_by
+     ORDER BY p.closed, p.id DESC LIMIT 8`,
+  );
+  const optionRows = await query<{ id: number; poll_id: number; text: string }>(
+    "SELECT id, poll_id, text FROM poll_options ORDER BY poll_id, pos",
+  );
+  const voteRows = await query<{ poll_id: number; option_id: number; user_id: number; name: string }>(
+    "SELECT v.poll_id, v.option_id, v.user_id, u.display_name AS name FROM poll_votes v JOIN users u ON u.id = v.user_id",
+  );
+  const polls: PollData[] = pollRows.map((p) => ({
+    id: p.id,
+    question: p.question,
+    closed: !!p.closed,
+    by: p.by,
+    options: optionRows
+      .filter((o) => o.poll_id === p.id)
+      .map((o) => ({
+        id: o.id,
+        text: o.text,
+        voters: voteRows
+          .filter((v) => v.option_id === o.id)
+          .map((v) => ({ id: v.user_id, name: v.name })),
+      })),
+  }));
+  const badges = await loadBadges(
+    user,
+    Object.fromEntries(parseSkills(myShown?.skills ?? null).map((s) => [s.type, s.level])),
+    myChars.length > 0,
+  );
   const state = new Map(bossRows.map((r) => [r.slug, r]));
   const isDone = (name: string, fallback: boolean) =>
     state.has(slug(name)) ? !!state.get(slug(name))!.defeated : fallback;
@@ -190,6 +195,8 @@ async function Dashboard() {
 
   return (
     <div className="space-y-14">
+      <AnnouncementBanner announcement={announcement} isAdmin={!!user.is_admin} />
+
       {/* HEADER (with the edit dialog) */}
       <ProfileHeader
         ribbon={ribbon.id}
@@ -242,12 +249,18 @@ async function Dashboard() {
           isAdmin={!!user.is_admin}
           ribbon={ribbon.id}
           photoUrl={photoUrl}
+          discordPhoto={!!user.discord_avatar}
         />
       </ProfileHeader>
 
-      <Suspense fallback={null}>
-        <ServerStatus />
-      </Suspense>
+      <div className="space-y-4">
+        <Suspense fallback={null}>
+          <ServerStatus />
+        </Suspense>
+        <Suspense fallback={null}>
+          <UptimeChart />
+        </Suspense>
+      </div>
 
       {/* STATS */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
@@ -286,12 +299,47 @@ async function Dashboard() {
         </div>
       </div>
 
+      {/* THE CREW */}
+      <section>
+        <SectionTitle hint="Tap someone to see what they are up to.">The crew</SectionTitle>
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {crewList.map((c) => (
+            <li key={c.id}>
+              <Link
+                href={`/crew/${c.id}`}
+                className="panel flex items-center gap-4 p-4 transition hover:border-paper/40"
+              >
+                <Avatar user={c} size="h-12 w-12 text-xl" />
+                <div className="min-w-0">
+                  <p className="font-display truncate text-lg text-paper">
+                    {c.display_name}
+                    {c.id === user.id && <span className="ml-2 text-xs text-red-bright">(you)</span>}
+                  </p>
+                  <p className="truncate text-xs text-ash/60">
+                    {c.is_admin ? "Admin · " : ""}
+                    {c.role_title}
+                  </p>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
       {/* EVENTS */}
       <section>
         <SectionTitle hint="Raids and builds the crew has planned. Say if you are coming.">
           Coming up
         </SectionTitle>
         <EventsPanel events={events} userId={user.id} isAdmin={!!user.is_admin} />
+      </section>
+
+      {/* POLLS */}
+      <section>
+        <SectionTitle hint="Quick votes. Tap an answer, tap another to change it.">
+          Polls
+        </SectionTitle>
+        <PollsPanel polls={polls} userId={user.id} isAdmin={!!user.is_admin} />
       </section>
 
       {/* BOSSES */}
@@ -427,6 +475,68 @@ async function Dashboard() {
         </div>
       </section>
 
+      {/* LEADERBOARD */}
+      {skillCards.length > 0 && (
+        <section>
+          <SectionTitle hint="Who is the best at what, from the synced characters.">
+            Leaderboard
+          </SectionTitle>
+          <Leaderboard
+            meId={user.id}
+            players={skillCards.map(({ m, shown }) => ({
+              id: m.id,
+              name: m.display_name,
+              image: m.image_updated ? `/api/crew-image/${m.id}?v=${m.image_updated}` : null,
+              levels: Object.fromEntries(parseSkills(shown.skills).map((s) => [s.type, s.level])),
+            }))}
+          />
+        </section>
+      )}
+
+      {/* BADGES */}
+      <section>
+        <SectionTitle hint="Earned by doing things on the server and the site.">
+          Your badges
+        </SectionTitle>
+        <AchievementsPanel badges={badges} />
+      </section>
+
+      {/* VALHEIM ACHIEVEMENTS (from Steam) */}
+      {steamConfigured() && (
+        <section>
+          <SectionTitle hint="The game's own achievements, read from Steam.">
+            Valheim achievements
+          </SectionTitle>
+          {user.steam_id && (
+            <Suspense fallback={<div className="h-32 animate-pulse bg-white/5" aria-hidden="true" />}>
+              <SteamAchievements steamId={user.steam_id} who="You have" />
+            </Suspense>
+          )}
+          <SteamLink linkedId={user.steam_id} />
+        </section>
+      )}
+
+      {/* SCREENSHOTS */}
+      <section>
+        <SectionTitle hint="Pictures from the game. They also show on the home page.">
+          Screenshots
+        </SectionTitle>
+        <ScreenshotUploader />
+        {shots.length > 0 && (
+          <div className="mt-6">
+            <ScreenshotGallery
+              shots={shots.map((s) => ({
+                src: `/api/screenshot/${s.id}`,
+                caption: s.caption,
+                by: s.by,
+                id: s.id,
+                canDelete: s.user_id === user.id || !!user.is_admin,
+              }))}
+            />
+          </div>
+        )}
+      </section>
+
       {/* ACTIVITY */}
       <section>
         <SectionTitle hint="What the crew did lately.">Activity</SectionTitle>
@@ -456,7 +566,13 @@ async function Dashboard() {
                   <Avatar user={m} />
                   <div>
                     <p className="font-display text-lg text-paper">
-                      {m.display_name}{" "}
+                      {m.approved ? (
+                        <Link href={`/crew/${m.id}`} className="hover:text-red-bright">
+                          {m.display_name}
+                        </Link>
+                      ) : (
+                        m.display_name
+                      )}{" "}
                       <span className="text-sm normal-case tracking-normal text-ash/50">
                         @{m.username}
                       </span>

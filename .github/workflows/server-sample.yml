@@ -1,0 +1,21 @@
+name: Server sample
+
+# Asks the site to look at the Valheim server every 10 minutes and remember
+# the result, so the uptime chart on the dashboard has a history.
+# Needs two repository secrets (Settings > Secrets and variables > Actions):
+#   SITE_URL     e.g. https://valhaven.vercel.app   (no slash at the end)
+#   CRON_SECRET  the same value as the CRON_SECRET variable on Vercel
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call the site
+        run: |
+          curl --fail --silent --show-error --max-time 40 \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            "${{ secrets.SITE_URL }}/api/cron/sample"

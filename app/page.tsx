@@ -1,10 +1,11 @@
 import Image from "next/image";
 import BossCards from "@/components/BossCards";
 import CopyButton from "@/components/CopyButton";
+import ScreenshotGallery from "@/components/ScreenshotGallery";
 import CrewTabs from "@/components/CrewTabs";
 import Divider from "@/components/Divider";
 import { firstImage, firstVideo, listImages, slug } from "@/lib/assets";
-import { getBosses, getCrew } from "@/lib/data";
+import { getBosses, getCrew, getScreenshots } from "@/lib/data";
 import { rules, site, steps } from "@/lib/site";
 
 // Centered, letter-spaced title with hairlines and small knots either side.
@@ -27,7 +28,7 @@ function CenterTitle({ children }: { children: React.ReactNode }) {
 }
 
 export default async function Home() {
-  const [bosses, crew] = await Promise.all([getBosses(), getCrew()]);
+  const [bosses, crew, uploaded] = await Promise.all([getBosses(), getCrew(), getScreenshots()]);
   const defeated = bosses.filter((b) => b.defeated).length;
 
   // Optional artwork. Drop files into public/ to fill each slot.
@@ -35,7 +36,11 @@ export default async function Home() {
   const heroArt = firstImage("images/hero-art"); // transparent characters PNG
   const crewBg = "/images/MistlandsArt3.jpg";
   const communityImage = firstImage("images/community");
-  const screenshots = listImages("screenshots");
+  // Pictures the crew added on the dashboard, then any files in public/screenshots.
+  const screenshots = [
+    ...uploaded.map((s) => ({ src: `/api/screenshot/${s.id}`, caption: s.caption, by: s.by })),
+    ...listImages("screenshots").map((src) => ({ src })),
+  ];
   const crewWithImages = crew.map((m) => ({
     ...m,
     image: m.image ?? firstImage(`crew/${slug(m.name)}`),
@@ -182,19 +187,9 @@ export default async function Home() {
             <div className="mx-auto max-w-6xl px-6">
               <CenterTitle>Screenshots</CenterTitle>
             </div>
-            <ul className="mt-14 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
-              {screenshots.map((src) => (
-                <li key={src} className="relative aspect-video overflow-hidden">
-                  <Image
-                    src={src}
-                    alt=""
-                    fill
-                    sizes="(min-width: 1024px) 20vw, 50vw"
-                    className="object-cover transition duration-500 hover:scale-105"
-                  />
-                </li>
-              ))}
-            </ul>
+            <div className="mt-14">
+              <ScreenshotGallery shots={screenshots} />
+            </div>
           </section>
         </>
       )}

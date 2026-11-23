@@ -47,7 +47,11 @@ export default function EventsPanel({
                 <p className="mt-1 text-sm text-red-bright">
                   <LocalTime ms={e.starts_at} />
                 </p>
-                {e.note && <p className="mt-2 text-sm text-ash/70">{e.note}</p>}
+                {e.note && (
+                  <p className="mt-3 whitespace-pre-line break-words text-sm leading-relaxed text-ash/80">
+                    {e.note}
+                  </p>
+                )}
 
                 <div className="mt-4 flex flex-wrap gap-2">
                   {CHOICES.map((c) => (

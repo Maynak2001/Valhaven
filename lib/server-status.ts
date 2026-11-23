@@ -2,6 +2,7 @@ import "server-only";
 import { cacheLife } from "next/cache";
 import { queryServer, type ServerStatus } from "@/lib/a2s";
 import { query, run } from "@/lib/db";
+import { recordSample } from "@/lib/server-samples";
 import { panelConfig, panelLogs, panelState } from "@/lib/panel";
 import { applyLog, type Online } from "@/lib/valheim-log";
 
@@ -46,12 +47,7 @@ async function fromPanel(c: NonNullable<ReturnType<typeof panelConfig>>): Promis
   return { online: true, name: "", map: "", players: names.length, max: 0, names };
 }
 
-// Set the PANEL_* values (best), or VALHEIM_SERVER_HOST (+ VALHEIM_QUERY_PORT)
-// for servers that answer the Steam query. Cached for a minute so a busy
-// dashboard does not flood the panel.
-export async function getServerStatus(): Promise<Status> {
-  "use cache";
-  cacheLife("minutes");
+async function check(): Promise<Status> {
   const panel = panelConfig();
   if (panel) return fromPanel(panel);
 
@@ -59,4 +55,27 @@ export async function getServerStatus(): Promise<Status> {
   if (!host) return "not-configured";
   const port = Number(process.env.VALHEIM_QUERY_PORT) || 2457;
   return queryServer(host, port);
+}
+
+// Keeps the uptime chart filled (it skips "not configured" and "unavailable").
+async function remember(s: Status) {
+  if (typeof s === "object") await recordSample(s.online, s.online ? s.players : 0);
+}
+
+// Set the PANEL_* values (best), or VALHEIM_SERVER_HOST (+ VALHEIM_QUERY_PORT)
+// for servers that answer the Steam query. Cached for a minute so a busy
+// dashboard does not flood the panel.
+export async function getServerStatus(): Promise<Status> {
+  "use cache";
+  cacheLife("minutes");
+  const s = await check();
+  await remember(s);
+  return s;
+}
+
+/** A fresh look, not cached. Used by the scheduled call that fills the chart. */
+export async function sampleServerNow(): Promise<Status> {
+  const s = await check();
+  await remember(s);
+  return s;
 }
