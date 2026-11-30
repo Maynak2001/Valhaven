@@ -39,7 +39,7 @@ export async function updateProfile(
     [name, role, note, user.id],
   );
   updateTag("crew");
-  revalidatePath("/dashboard");
+  revalidatePath("/dashboard", "layout");
   return { ok: true, message: "Profile saved." };
 }
 
@@ -69,7 +69,7 @@ export async function uploadPhoto(
     user.id,
   ]);
   updateTag("crew");
-  revalidatePath("/dashboard");
+  revalidatePath("/dashboard", "layout");
   return { ok: true, message: "Photo updated." };
 }
 
@@ -79,7 +79,7 @@ export async function removePhoto() {
     user.id,
   ]);
   updateTag("crew");
-  revalidatePath("/dashboard");
+  revalidatePath("/dashboard", "layout");
 }
 
 // Takes the photo from the player's Discord profile again.
@@ -100,7 +100,7 @@ export async function takeDiscordPhoto(): Promise<FormState> {
     user.id,
   ]);
   updateTag("crew");
-  revalidatePath("/dashboard");
+  revalidatePath("/dashboard", "layout");
   return { ok: true, message: "Now using your Discord photo." };
 }
 
@@ -109,7 +109,7 @@ export async function setRibbon(formData: FormData) {
   const id = text(formData.get("ribbon"), 20);
   if (!RIBBONS.some((r) => r.id === id)) return; // only known ribbons
   await run("UPDATE users SET ribbon = ? WHERE id = ?", [id, user.id]);
-  revalidatePath("/dashboard");
+  revalidatePath("/dashboard", "layout");
 }
 
 // Makes a new sync token (the old one stops working). Shown to the user once.
@@ -130,7 +130,7 @@ export async function setMainCharacter(formData: FormData) {
   );
   if (!row) return; // only characters that really are theirs
   await run("UPDATE users SET main_character = ? WHERE id = ?", [name, user.id]);
-  revalidatePath("/dashboard");
+  revalidatePath("/dashboard", "layout");
 }
 
 // Turns the sync off: the token stops working (the program then stops itself)
@@ -141,7 +141,7 @@ export async function disconnectSync() {
     user.id,
   ]);
   await run("DELETE FROM characters WHERE user_id = ?", [user.id]);
-  revalidatePath("/dashboard");
+  revalidatePath("/dashboard", "layout");
 }
 
 export async function toggleBoss(formData: FormData) {
@@ -182,7 +182,7 @@ export async function toggleBoss(formData: FormData) {
     ),
   );
   updateTag("bosses");
-  revalidatePath("/dashboard");
+  revalidatePath("/dashboard", "layout");
 }
 
 export async function manageMember(formData: FormData) {
@@ -221,7 +221,7 @@ export async function manageMember(formData: FormData) {
     }
   }
   updateTag("crew");
-  revalidatePath("/dashboard");
+  revalidatePath("/dashboard", "layout");
 }
 
 // ---- events ---------------------------------------------------------------
@@ -249,7 +249,7 @@ ${note.split("\n").map((l) => `> ${safe(l)}`).join("\n")}` : ""}
 Say if you are coming on the Valhaven dashboard.`,
     ),
   );
-  revalidatePath("/dashboard");
+  revalidatePath("/dashboard", "layout");
   return { ok: true, message: "Event added." };
 }
 
@@ -261,7 +261,7 @@ export async function deleteEvent(formData: FormData) {
   if (!ev) return;
   await run("DELETE FROM events WHERE id = ?", [id]);
   await logActivity(user.id, `${user.display_name} cancelled "${ev.title}"`);
-  revalidatePath("/dashboard");
+  revalidatePath("/dashboard", "layout");
 }
 
 export async function rsvp(formData: FormData) {
@@ -276,7 +276,7 @@ export async function rsvp(formData: FormData) {
      ON CONFLICT(event_id, user_id) DO UPDATE SET status = excluded.status`,
     [id, user.id, status],
   );
-  revalidatePath("/dashboard");
+  revalidatePath("/dashboard", "layout");
 }
 
 // ---- screenshots ----
@@ -311,7 +311,7 @@ export async function addScreenshot(_prev: FormState, formData: FormData): Promi
   );
   await logActivity(user.id, `${user.display_name} added a screenshot`);
   updateTag("screenshots");
-  revalidatePath("/dashboard");
+  revalidatePath("/dashboard", "layout");
   return { ok: true, message: "Screenshot added." };
 }
 
@@ -328,7 +328,7 @@ export async function deleteScreenshot(formData: FormData) {
   if (row.user_id !== user.id && !user.is_admin) return;
   await run("DELETE FROM screenshots WHERE id = ?", [id]);
   updateTag("screenshots");
-  revalidatePath("/dashboard");
+  revalidatePath("/dashboard", "layout");
 }
 
 // ---- announcement (admin) ----
@@ -357,7 +357,7 @@ export async function setAnnouncement(_prev: FormState, formData: FormData): Pro
       ),
     );
   }
-  revalidatePath("/dashboard");
+  revalidatePath("/dashboard", "layout");
   return { ok: true, message: "Posted." };
 }
 
@@ -365,7 +365,7 @@ export async function clearAnnouncement() {
   const user = await requireAdmin();
   await run("DELETE FROM kv WHERE key = 'announcement'");
   await logActivity(user.id, `${user.display_name} removed the announcement`);
-  revalidatePath("/dashboard");
+  revalidatePath("/dashboard", "layout");
 }
 
 // ---- polls ----
@@ -412,7 +412,7 @@ export async function createPoll(_prev: FormState, formData: FormData): Promise<
         .join("\n")}\nVote on the Valhaven dashboard.`,
     ),
   );
-  revalidatePath("/dashboard");
+  revalidatePath("/dashboard", "layout");
   return { ok: true, message: "Poll started." };
 }
 
@@ -433,7 +433,7 @@ export async function votePoll(formData: FormData) {
      ON CONFLICT(poll_id, user_id) DO UPDATE SET option_id = excluded.option_id`,
     [pollId, user.id, optionId],
   );
-  revalidatePath("/dashboard");
+  revalidatePath("/dashboard", "layout");
 }
 
 // Close (no more votes) or open again.
@@ -451,7 +451,7 @@ export async function togglePoll(formData: FormData) {
     user.id,
     `${user.display_name} ${poll.closed ? "reopened" : "closed"} the poll: ${poll.question}`,
   );
-  revalidatePath("/dashboard");
+  revalidatePath("/dashboard", "layout");
 }
 
 export async function deletePoll(formData: FormData) {
@@ -459,7 +459,7 @@ export async function deletePoll(formData: FormData) {
   const id = Number(formData.get("id"));
   if (!Number.isInteger(id)) return;
   await run("DELETE FROM polls WHERE id = ?", [id]);
-  revalidatePath("/dashboard");
+  revalidatePath("/dashboard", "layout");
 }
 
 // ---- Steam (Valheim achievements) ----
@@ -476,12 +476,12 @@ export async function linkSteam(_prev: FormState, formData: FormData): Promise<F
     return { ok: false, message: `That Steam profile is already connected to ${taken.display_name}.` };
   }
   await run("UPDATE users SET steam_id = ? WHERE id = ?", [found.id, user.id]);
-  revalidatePath("/dashboard");
+  revalidatePath("/dashboard", "layout");
   return { ok: true, message: `Connected${found.name ? ` as ${found.name}` : ""}.` };
 }
 
 export async function unlinkSteam() {
   const user = await requireMember();
   await run("UPDATE users SET steam_id = NULL WHERE id = ?", [user.id]);
-  revalidatePath("/dashboard");
+  revalidatePath("/dashboard", "layout");
 }

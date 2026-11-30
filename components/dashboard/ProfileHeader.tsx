@@ -48,9 +48,9 @@ export default function ProfileHeader({
         ref={ref}
         // A click on the dark backdrop (the dialog element itself) closes it.
         onClick={(e) => e.target === ref.current && close()}
-        className="m-auto max-h-[92dvh] w-[min(44rem,94vw)] overflow-y-auto border border-white/15 bg-[#07090a] p-0 text-ash shadow-[0_30px_80px_rgba(0,0,0,0.8)] backdrop:bg-black/75"
+        className="m-auto max-h-[92dvh] w-[min(44rem,94vw)] overflow-y-auto border border-white/15 bg-[#0e0a06] p-0 text-ash shadow-[0_30px_80px_rgba(0,0,0,0.8)] backdrop:bg-black/75"
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-white/10 bg-[#07090a] px-6 py-4">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-white/10 bg-[#0e0a06] px-6 py-4">
           <h2 className="font-display text-2xl tracking-[0.2em] text-paper">
             Edit profile
           </h2>

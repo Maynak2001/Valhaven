@@ -15,24 +15,29 @@
   font-display: swap;
 }
 
-/* Charcoal, white and red, like the official Valheim site. */
+/* Saga: smoked wood, parchment text, hammered gold. "red" is the accent
+   colour name used all over the site; it is gold now. */
 @theme inline {
-  --color-ink: #0f1213;
-  --color-char: #171b1c;
-  --color-card: #050606;
-  --color-line: #3b4142;
-  --color-red: #b9271d;
-  --color-red-bright: #de3a2d;
-  --color-ash: #b4b8b8;
-  --color-paper: #f3f3f0;
+  --color-ink: #100b07;
+  --color-char: #1a130c;
+  --color-card: #17100a;
+  --color-line: #5a4429;
+  --color-red: #b8862f;
+  --color-red-bright: #ecbc5e;
+  --color-blood: #b43a27;
+  --color-ash: #bdae90;
+  --color-paper: #f2e7cd;
 
   --font-sans: var(--font-roboto);
+  --font-serif: var(--font-crimson), Georgia, serif;
   --font-display: "Norse", var(--font-saira);
 }
 
 :root {
+  --accent-rgb: 184, 134, 47;
   --norse: "Norse", var(--font-saira), sans-serif;
 }
+
 
 html {
   scroll-behavior: smooth;
@@ -44,7 +49,7 @@ body {
   background-color: var(--color-ink);
   background-image:
     url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .055 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
-    radial-gradient(ellipse at 50% 0%, #1c2224 0%, var(--color-ink) 70%);
+    radial-gradient(ellipse at 50% 0%, #2b1e11 0%, var(--color-ink) 70%);
   color: var(--color-ash);
   font-family: var(--font-roboto), system-ui, sans-serif;
   font-weight: 300;
@@ -52,7 +57,7 @@ body {
 }
 
 ::selection {
-  background: rgba(185, 39, 29, 0.6);
+  background: rgba(var(--accent-rgb), 0.55);
   color: #fff;
 }
 
@@ -114,62 +119,72 @@ body {
   font-size: 1rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #fff;
-  transition: filter 0.15s, background 0.15s;
+  color: var(--color-paper);
+  transition: filter 0.15s, background 0.15s, box-shadow 0.15s;
 }
-/* Red with a wood-grain streak texture, like the official buttons. */
+/* Hammered gold. */
 .btn-red {
+  color: #1a1005;
   background-image:
-    repeating-linear-gradient(
-      90deg,
-      rgba(0, 0, 0, 0) 0 5px,
-      rgba(0, 0, 0, 0.1) 5px 6px,
-      rgba(255, 255, 255, 0.05) 6px 9px
-    ),
-    linear-gradient(180deg, #e0432a, #a31f0e);
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0) 0 5px, rgba(0, 0, 0, 0.07) 5px 6px, rgba(255, 255, 255, 0.07) 6px 9px),
+    linear-gradient(180deg, #f3cd7a, #b07c24);
   box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.14),
-    0 4px 14px rgba(0, 0, 0, 0.45);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
-}
-.btn-ghost {
-  background: rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(2px);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
-}
-.btn-ghost:hover {
-  background: rgba(255, 255, 255, 0.22);
+    inset 0 0 0 1px rgba(255, 240, 200, 0.45),
+    inset 0 -3px 0 rgba(90, 55, 8, 0.35),
+    0 4px 14px rgba(0, 0, 0, 0.5);
+  text-shadow: 0 1px 0 rgba(255, 235, 180, 0.4);
 }
 .btn-red:hover {
-  filter: brightness(1.18);
+  filter: brightness(1.1);
+}
+.btn-ghost {
+  background: rgba(242, 231, 205, 0.06);
+  backdrop-filter: blur(2px);
+  box-shadow: inset 0 0 0 1px rgba(242, 231, 205, 0.35);
+}
+.btn-ghost:hover {
+  background: rgba(242, 231, 205, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(236, 188, 94, 0.8);
 }
 .btn-grey {
-  background: #3a3f41;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  background: #2a1f14;
+  box-shadow: inset 0 0 0 1px rgba(184, 134, 47, 0.3);
 }
 .btn-grey:hover {
-  background: #4a5052;
+  background: #3a2b1a;
+  box-shadow: inset 0 0 0 1px rgba(236, 188, 94, 0.6);
 }
 .btn-sm {
   padding: 0.4rem 1.1rem;
   font-size: 0.85rem;
 }
 
-/* Black content card, like the news cards. */
+/* Content cards: a warm dark panel, a thin gold border and small bracket
+   corners, like a page of a saga. */
+.card,
+.panel {
+  --corner: rgba(236, 188, 94, 0.75);
+  background-color: var(--color-card);
+  background-image:
+    linear-gradient(var(--corner), var(--corner)), linear-gradient(var(--corner), var(--corner)),
+    linear-gradient(var(--corner), var(--corner)), linear-gradient(var(--corner), var(--corner)),
+    linear-gradient(var(--corner), var(--corner)), linear-gradient(var(--corner), var(--corner)),
+    linear-gradient(var(--corner), var(--corner)), linear-gradient(var(--corner), var(--corner)),
+    linear-gradient(180deg, rgba(236, 188, 94, 0.05), rgba(0, 0, 0, 0) 45%);
+  background-repeat: no-repeat;
+  background-size:
+    12px 1px, 1px 12px, 12px 1px, 1px 12px, 12px 1px, 1px 12px, 12px 1px, 1px 12px, 100% 100%;
+  background-position:
+    0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%, 0 0;
+  border: 1px solid rgba(184, 134, 47, 0.22);
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.35);
+}
 .card {
-  background: var(--color-card);
-  border: 1px solid #14181a;
   transition: border-color 0.2s, transform 0.2s;
 }
 .card:hover {
-  border-color: var(--color-line);
+  border-color: rgba(236, 188, 94, 0.6);
   transform: translateY(-3px);
-}
-
-/* Same look as .card but for forms and lists: no hover lift. */
-.panel {
-  background: var(--color-card);
-  border: 1px solid #1a1f21;
 }
 
 /* Splash screen. */
@@ -191,7 +206,7 @@ body {
 .splash-glow {
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at 50% 45%, #1c2a2d 0%, #000 65%);
+  background: radial-gradient(ellipse at 50% 45%, #2e2012 0%, #000 65%);
   animation: splash-breathe 3s ease-in-out infinite;
 }
 .splash-logo {
@@ -390,4 +405,17 @@ html:has(dialog[open]) {
   background: rgba(0, 0, 0, 0.8);
   border-color: rgba(243, 243, 240, 0.7);
   transform: translateY(-50%) scale(1.08);
+}
+
+/* Scroll reveal (see components/Reveal.tsx). Only hidden while JS can show it. */
+@media (prefers-reduced-motion: no-preference) {
+  .reveal:not([data-in]) {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  .reveal {
+    transition:
+      opacity 0.8s cubic-bezier(0.2, 0.7, 0.2, 1),
+      transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
 }

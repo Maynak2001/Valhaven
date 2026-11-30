@@ -28,7 +28,7 @@ function Face({ p }: { p: Player }) {
     <img src={p.image} alt="" className="h-7 w-7 shrink-0 rounded-full object-cover ring-1 ring-white/20" />
   ) : (
     <span
-      className="font-display flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1b2a2f] text-xs text-paper ring-1 ring-white/15"
+      className="font-display flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#2a2015] text-xs text-paper ring-1 ring-white/15"
       aria-hidden="true"
     >
       {p.name.trim()[0]?.toUpperCase()}

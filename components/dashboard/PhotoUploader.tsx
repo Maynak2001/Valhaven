@@ -218,7 +218,7 @@ export default function PhotoUploader({
         </div>
       ) : (
         <div
-          className={`relative ${aspect} overflow-hidden bg-gradient-to-br from-[#1b2a2f] via-[#0e1719] to-black ring-1 ring-white/10`}
+          className={`relative ${aspect} overflow-hidden bg-gradient-to-br from-[#2a2015] via-[#1a130c] to-black ring-1 ring-white/10`}
         >
           {currentUrl ? (
             // eslint-disable-next-line @next/next/no-img-element

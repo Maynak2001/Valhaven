@@ -57,7 +57,7 @@ export default function CrewTabs({ crew }: { crew: Member[] }) {
 
       {/* Slide */}
       <div className="mt-14 grid items-center gap-10 lg:grid-cols-[1.25fr_1fr]">
-        <div className="relative flex aspect-[16/10] items-center justify-center overflow-hidden bg-gradient-to-br from-[#1b2a2f] via-[#0e1719] to-black shadow-[0_24px_60px_rgba(0,0,0,0.7)] ring-1 ring-white/10">
+        <div className="relative flex aspect-[16/10] items-center justify-center overflow-hidden bg-gradient-to-br from-[#2a2015] via-[#1a130c] to-black shadow-[0_24px_60px_rgba(0,0,0,0.7)] ring-1 ring-white/10">
           {m.image ? (
             <Image
               src={m.image}

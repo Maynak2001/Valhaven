@@ -75,7 +75,7 @@ export default function BossCards({ bosses }: { bosses: BossCard[] }) {
               aria-label={`${boss.name}: open details`}
               className="flex flex-1 cursor-pointer flex-col text-left"
             >
-              <div className="relative h-36 w-full bg-gradient-to-br from-[#16303a] via-[#0b1518] to-black sm:h-44">
+              <div className="relative h-36 w-full bg-gradient-to-br from-[#2d2214] via-[#140e08] to-black sm:h-44">
                 <Art b={boss} i={i} sizes="(min-width: 1024px) 380px, 100vw" />
               </div>
               <div className="flex flex-1 flex-col p-5 sm:p-6">
@@ -119,10 +119,10 @@ export default function BossCards({ bosses }: { bosses: BossCard[] }) {
           if (e.key === "ArrowLeft") go(-1);
         }}
         aria-label={`${b.name} details`}
-        className="boss-dialog m-auto overflow-y-auto border border-paper/15 bg-[#0d1113] p-0 text-ash shadow-[0_30px_80px_rgba(0,0,0,0.8)] backdrop:bg-black/80 backdrop:backdrop-blur-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="boss-dialog m-auto overflow-y-auto border border-paper/15 bg-[#130d08] p-0 text-ash shadow-[0_30px_80px_rgba(0,0,0,0.8)] backdrop:bg-black/80 backdrop:backdrop-blur-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {/* Hero: the picture on its own, nothing written over it. */}
-        <div className="boss-hero relative w-full bg-gradient-to-br from-[#16303a] via-[#0b1518] to-black">
+        <div className="boss-hero relative w-full bg-gradient-to-br from-[#2d2214] via-[#140e08] to-black">
           <Art b={b} i={open} sizes="896px" focus="50% 0%" />
           <div className="boss-fade absolute inset-0" />
           <button

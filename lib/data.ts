@@ -25,6 +25,14 @@ export async function getBosses() {
   });
 }
 
+// Players shown first on the home page, in this order (letters and digits
+// only, lower case). Everyone else follows in the order they joined.
+const CREW_FIRST = ["kira", "frosty", "1hpalpha", "hope7799"];
+const crewRank = (name: string) => {
+  const i = CREW_FIRST.indexOf(name.toLowerCase().replace(/[^a-z0-9]/g, ""));
+  return i === -1 ? CREW_FIRST.length : i;
+};
+
 export async function getCrew() {
   "use cache";
   cacheTag("crew");
@@ -39,7 +47,8 @@ export async function getCrew() {
     "SELECT id, display_name, role_title, note, image_updated FROM users WHERE approved = 1 ORDER BY id",
   );
   if (rows.length === 0) return fallbackCrew.map((c) => ({ ...c, image: null as string | null }));
-  return rows.map((r) => ({
+  // Array.sort is stable, so people with the same rank stay in join order.
+  return [...rows].sort((a, b) => crewRank(a.display_name) - crewRank(b.display_name)).map((r) => ({
     name: r.display_name,
     role: r.role_title,
     note: r.note || "Part of the crew.",
@@ -56,14 +65,30 @@ export type ScreenshotRow = {
   by: string | null;
 };
 
-// Newest first. The pictures themselves come from /api/screenshot/<id>.
-export async function getScreenshots(): Promise<ScreenshotRow[]> {
+// The cache keeps the list as a JSON string. A string always survives being
+// stored and handed to a page, where database rows and other objects may not.
+async function screenshotsJson(): Promise<string> {
   "use cache";
   cacheTag("screenshots");
   cacheLife("hours");
-  return query<ScreenshotRow>(
+  const rows = await query<ScreenshotRow>(
     `SELECT s.id, s.user_id, s.caption, s.created_at, u.display_name AS by
      FROM screenshots s LEFT JOIN users u ON u.id = s.user_id
      ORDER BY s.id DESC LIMIT 80`,
   );
+  return JSON.stringify(
+    rows.map((r) => ({
+      id: Number(r.id),
+      user_id: r.user_id === null ? null : Number(r.user_id),
+      caption: String(r.caption ?? ""),
+      created_at: Number(r.created_at),
+      by: r.by === null ? null : String(r.by),
+    })),
+  );
 }
+
+// Newest first. The pictures themselves come from /api/screenshot/<id>.
+export async function getScreenshots(): Promise<ScreenshotRow[]> {
+  return JSON.parse(await screenshotsJson());
+}
+

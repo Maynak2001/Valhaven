@@ -7,6 +7,7 @@ import Avatar from "@/components/dashboard/Avatar";
 import Badge from "@/components/dashboard/Badge";
 import RibbonCard from "@/components/dashboard/RibbonCard";
 import SectionTitle from "@/components/dashboard/SectionTitle";
+import LiveRefresh from "@/components/dashboard/LiveRefresh";
 import SkillsPanel from "@/components/dashboard/SkillsPanel";
 import SteamAchievements from "@/components/dashboard/SteamAchievements";
 import LocalTime from "@/components/LocalTime";
@@ -24,7 +25,7 @@ export const metadata = { title: "Crew profile" };
 
 export default function CrewProfilePage({ params }: { params: Promise<{ id: string }> }) {
   return (
-    <main className="min-h-screen flex-1 bg-[radial-gradient(ellipse_at_50%_0%,#1b2326,#000_70%)] px-6 pb-24 pt-32">
+    <main className="min-h-screen flex-1 bg-[radial-gradient(ellipse_at_50%_0%,#241a10,#000_70%)] px-6 pb-24 pt-32">
       <div className="mx-auto max-w-5xl">
         <Suspense fallback={<div className="h-64 animate-pulse bg-white/5" aria-hidden="true" />}>
           <Profile params={params} />
@@ -185,6 +186,7 @@ async function Profile({ params }: { params: Promise<{ id: string }> }) {
         <SectionTitle hint="Read from their Valheim character by the sync program.">Skills</SectionTitle>
         {shown ? (
           <>
+            <LiveRefresh />
             <SkillsPanel
               cards={[
                 {

@@ -63,8 +63,8 @@ export default function Scene() {
           <stop offset="1" stopColor="#7fa3ad" stopOpacity="0.2" />
         </linearGradient>
         <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0.8" stopColor="#0f1213" stopOpacity="0" />
-          <stop offset="1" stopColor="#0f1213" stopOpacity="1" />
+          <stop offset="0.8" stopColor="#100b07" stopOpacity="0" />
+          <stop offset="1" stopColor="#100b07" stopOpacity="1" />
         </linearGradient>
       </defs>
 
@@ -91,8 +91,8 @@ export default function Scene() {
       <path d={farTrees} fill="#0e2025" />
       <rect y="620" width="1440" height="280" fill="url(#mist)" />
       <path d={midTrees} fill="#0a161a" />
-      <path d={nearTrees} fill="#050a0c" />
-      <rect y="880" width="1440" height="20" fill="#050a0c" />
+      <path d={nearTrees} fill="#0e0905" />
+      <rect y="880" width="1440" height="20" fill="#0e0905" />
       <rect y="260" width="1440" height="640" fill="url(#fade)" />
     </svg>
   );

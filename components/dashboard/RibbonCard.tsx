@@ -22,7 +22,7 @@ export default function RibbonCard({
   const ringClass =
     "group absolute left-0 top-1/2 aspect-square w-[30.5%] -translate-y-1/2 overflow-hidden rounded-full border-[max(3px,1.1cqw)] border-white";
   const ringStyle = {
-    boxShadow: "0 0 0 max(2px,0.55cqw) #8fae3f, 0 10px 24px rgba(0,0,0,0.6)",
+    boxShadow: "0 0 0 max(2px,0.55cqw) #d9a940, 0 10px 24px rgba(0,0,0,0.6)",
   };
 
   return (

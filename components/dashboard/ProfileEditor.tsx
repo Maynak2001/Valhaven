@@ -48,7 +48,7 @@ export default function ProfileEditor({
     <img src={photoUrl} alt="" className="h-full w-full object-cover" />
   ) : (
     <span
-      className="font-display flex h-full w-full items-center justify-center bg-[#1b2a2f] text-[12cqw] text-paper"
+      className="font-display flex h-full w-full items-center justify-center bg-[#2a2015] text-[12cqw] text-paper"
       aria-hidden="true"
     >
       {initial}
@@ -58,7 +58,7 @@ export default function ProfileEditor({
   return (
     <div>
       {/* Live preview */}
-      <div className="border-b border-white/10 bg-[radial-gradient(ellipse_at_50%_0%,#1b2326,#050707_75%)] px-6 py-8">
+      <div className="border-b border-white/10 bg-[radial-gradient(ellipse_at_50%_0%,#241a10,#050707_75%)] px-6 py-8">
         <p className="mb-4 text-center text-xs uppercase tracking-[0.3em] text-ash/50">
           Preview
         </p>

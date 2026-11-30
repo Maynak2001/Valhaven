@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Roboto, Saira_Extra_Condensed, Germania_One } from "next/font/google";
+import { Roboto, Saira_Extra_Condensed, Germania_One, Crimson_Pro } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -20,6 +20,13 @@ const saira = Saira_Extra_Condensed({
   weight: ["300", "400", "500"],
 });
 
+// Storybook serif for the long paragraphs on the home page.
+const crimson = Crimson_Pro({
+  variable: "--font-crimson",
+  subsets: ["latin"],
+  weight: ["400", "500"],
+});
+
 // Angular face used only for the VALHAVEN wordmark.
 const germania = Germania_One({
   variable: "--font-logo",
@@ -36,7 +43,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${roboto.variable} ${saira.variable} ${germania.variable} h-full antialiased`}
+      className={`${roboto.variable} ${saira.variable} ${germania.variable} ${crimson.variable} h-full antialiased`}
     >
       <body className="relative flex min-h-full flex-col" suppressHydrationWarning>
         <Splash />

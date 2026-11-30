@@ -20,7 +20,7 @@ export default function Avatar({
     />
   ) : (
     <span
-      className={`${size} font-display flex shrink-0 items-center justify-center bg-[#1b2a2f] text-paper ${square ? "" : "rounded-full ring-1 ring-white/15"}`}
+      className={`${size} font-display flex shrink-0 items-center justify-center bg-[#2a2015] text-paper ${square ? "" : "rounded-full ring-1 ring-white/15"}`}
       aria-hidden="true"
     >
       {user.display_name.trim()[0]?.toUpperCase()}

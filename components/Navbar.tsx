@@ -30,10 +30,10 @@ export default function Navbar() {
             aria-hidden="true"
           >
             {/* Dark backing so the V, which is a cut-out in the banner path, reads black */}
-            <rect x="80" y="620" width="220" height="290" fill="#181818" />
+            <rect x="80" y="620" width="220" height="290" fill="#2a1d10" />
             <path
               d={RIBBON}
-              className="fill-white transition-colors duration-300 group-hover:fill-[#e8742a]"
+              className="fill-[#f2e7cd] transition-colors duration-300 group-hover:fill-[#ecbc5e]"
             />
           </svg>
           {/* Moves down with the banner on hover, so no gap opens above it */}
@@ -44,7 +44,7 @@ export default function Navbar() {
           >
             <path
               d={RIBBON}
-              className="fill-white transition-colors duration-300 group-hover:fill-[#e8742a]"
+              className="fill-[#f2e7cd] transition-colors duration-300 group-hover:fill-[#ecbc5e]"
             />
           </svg>
         </Link>

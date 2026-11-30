@@ -1,4 +1,5 @@
 import Link from "next/link";
+import TimeAgo from "@/components/TimeAgo";
 import {
   GROUP_INFO,
   SKILL_NAMES,
@@ -36,7 +37,7 @@ function Card({ c: raw }: { c: SkillCardData }) {
           <p className="truncate text-xs text-ash/50">
             {c.character}
             {c.characters > 1 ? ` · ${c.characters} characters` : ""} · synced{" "}
-            {new Date(c.updated).toLocaleDateString()}
+            <TimeAgo ms={c.updated} />
           </p>
         </div>
         <div className="text-right">
