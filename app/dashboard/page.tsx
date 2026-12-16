@@ -91,6 +91,11 @@ export default async function Overview() {
           name={user.display_name}
           role={user.role_title}
           note={user.note}
+          biome={user.fav_biome ?? ""}
+          playstyle={user.playstyle ?? ""}
+          hours={user.hours}
+          baseName={user.base_name ?? ""}
+          basePhotoUrl={user.base_image_updated ? `/api/base-image/${user.id}?v=${user.base_image_updated}` : null}
           isAdmin={!!user.is_admin}
           ribbon={ribbon.id}
           photoUrl={photoUrl}

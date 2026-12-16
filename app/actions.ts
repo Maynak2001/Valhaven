@@ -11,10 +11,11 @@ import { logActivity } from "@/lib/activity";
 import { fetchDiscordPhoto } from "@/lib/discord-avatar";
 import { notifyDiscord, safe } from "@/lib/discord";
 import { queryOne, run } from "@/lib/db";
-import { resolveSteamProfile } from "@/lib/steam";
 import { newSyncToken } from "@/lib/sync-token";
 import { SESSION_COOKIE } from "@/lib/session";
 import { bosses } from "@/lib/site";
+import { isShotTag } from "@/lib/screenshot-tags";
+import { BIOMES, PLAYSTYLES, pick } from "@/lib/profile-extras";
 
 const text = (v: FormDataEntryValue | null, max: number) =>
   String(v ?? "").trim().slice(0, max);
@@ -34,9 +35,14 @@ export async function updateProfile(
   const name = text(formData.get("display_name"), 40) || user.display_name;
   const role = text(formData.get("role_title"), 30) || "Crew";
   const note = text(formData.get("note"), 280);
+  const biome = pick(BIOMES, text(formData.get("fav_biome"), 20)) || null;
+  const style = pick(PLAYSTYLES, text(formData.get("playstyle"), 20)) || null;
+  const hoursRaw = text(formData.get("hours"), 6);
+  const hours = hoursRaw && Number.isFinite(Number(hoursRaw)) ? Math.min(99999, Math.max(0, Math.round(Number(hoursRaw)))) : null;
+  const baseName = text(formData.get("base_name"), 40) || null;
   await run(
-    "UPDATE users SET display_name = ?, role_title = ?, note = ? WHERE id = ?",
-    [name, role, note, user.id],
+    "UPDATE users SET display_name = ?, role_title = ?, note = ?, fav_biome = ?, playstyle = ?, hours = ?, base_name = ? WHERE id = ?",
+    [name, role, note, biome, style, hours, baseName, user.id],
   );
   updateTag("crew");
   revalidatePath("/dashboard", "layout");
@@ -80,6 +86,33 @@ export async function removePhoto() {
   ]);
   updateTag("crew");
   revalidatePath("/dashboard", "layout");
+}
+
+// Picture of the player's base, shown on their profile.
+export async function uploadBasePhoto(_prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireMember();
+  const file = formData.get("photo");
+  if (!(file instanceof File) || file.size === 0) {
+    return { ok: false, message: "Choose a picture first." };
+  }
+  if (file.size > MAX_IMAGE_BYTES) {
+    return { ok: false, message: "That picture is too large." };
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) {
+    return { ok: false, message: "Only JPEG pictures are accepted." };
+  }
+  await run("UPDATE users SET base_image = ?, base_image_updated = ? WHERE id = ?", [bytes, Date.now(), user.id]);
+  revalidatePath("/dashboard", "layout");
+  revalidatePath(`/crew/${user.id}`);
+  return { ok: true, message: "Base picture updated." };
+}
+
+export async function removeBasePhoto() {
+  const user = await requireMember();
+  await run("UPDATE users SET base_image = NULL, base_image_updated = NULL WHERE id = ?", [user.id]);
+  revalidatePath("/dashboard", "layout");
+  revalidatePath(`/crew/${user.id}`);
 }
 
 // Takes the photo from the player's Discord profile again.
@@ -284,6 +317,26 @@ export async function rsvp(formData: FormData) {
 const MAX_SHOT_BYTES = 900_000; // the browser shrinks the picture before sending
 const MAX_SHOTS_PER_PLAYER = 40;
 
+// The small copy made by the browser for the grid. Optional; anything that is
+// not a small JPEG is simply ignored (the grid then uses the big picture).
+const MAX_THUMB_BYTES = 150_000;
+async function readThumb(v: FormDataEntryValue | null): Promise<Uint8Array | null> {
+  if (!(v instanceof File) || v.size === 0 || v.size > MAX_THUMB_BYTES) return null;
+  const b = new Uint8Array(await v.arrayBuffer());
+  return b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? b : null;
+}
+
+// Fills in the small copy for an older picture that has none yet. Only when it
+// is missing, so nobody can swap an existing one.
+export async function saveThumb(id: number, formData: FormData): Promise<boolean> {
+  await requireMember();
+  if (!Number.isInteger(id)) return false;
+  const thumb = await readThumb(formData.get("thumb"));
+  if (!thumb) return false;
+  await run("UPDATE screenshots SET thumb = ? WHERE id = ? AND thumb IS NULL", [thumb, id]);
+  return true;
+}
+
 export async function addScreenshot(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireMember();
   const file = formData.get("photo");
@@ -305,14 +358,47 @@ export async function addScreenshot(_prev: FormState, formData: FormData): Promi
   if ((mine?.n ?? 0) >= MAX_SHOTS_PER_PLAYER) {
     return { ok: false, message: `You can keep ${MAX_SHOTS_PER_PLAYER} screenshots. Delete an old one first.` };
   }
+  const tagRaw = text(formData.get("tag"), 20);
+  const tag = isShotTag(tagRaw) ? tagRaw : "";
+  const thumb = await readThumb(formData.get("thumb"));
   await run(
-    "INSERT INTO screenshots (user_id, caption, image, created_at) VALUES (?, ?, ?, ?)",
-    [user.id, caption, bytes, Date.now()],
+    "INSERT INTO screenshots (user_id, caption, image, created_at, tag, thumb) VALUES (?, ?, ?, ?, ?, ?)",
+    [user.id, caption, bytes, Date.now(), tag, thumb],
   );
-  await logActivity(user.id, `${user.display_name} added a screenshot`);
+  // When several pictures are sent one by one, only the last one logs, once.
+  if (formData.get("quiet") !== "1") {
+    const total = Math.min(Number(formData.get("total")) || 1, 50);
+    await logActivity(
+      user.id,
+      total > 1 ? `${user.display_name} added ${total} screenshots` : `${user.display_name} added a screenshot`,
+    );
+  }
   updateTag("screenshots");
   revalidatePath("/dashboard", "layout");
   return { ok: true, message: "Screenshot added." };
+}
+
+// Like or un-like. Returns the new state so the page can show it at once.
+export async function toggleLike(id: number): Promise<{ liked: boolean; likes: number } | null> {
+  const user = await requireMember();
+  if (!Number.isInteger(id)) return null;
+  const shot = await queryOne<{ id: number }>("SELECT id FROM screenshots WHERE id = ?", [id]);
+  if (!shot) return null;
+  const had = await queryOne<{ n: number }>(
+    "SELECT COUNT(*) AS n FROM screenshot_likes WHERE screenshot_id = ? AND user_id = ?",
+    [id, user.id],
+  );
+  if (Number(had?.n ?? 0) > 0) {
+    await run("DELETE FROM screenshot_likes WHERE screenshot_id = ? AND user_id = ?", [id, user.id]);
+  } else {
+    await run("INSERT OR IGNORE INTO screenshot_likes (screenshot_id, user_id) VALUES (?, ?)", [id, user.id]);
+  }
+  const count = await queryOne<{ n: number }>(
+    "SELECT COUNT(*) AS n FROM screenshot_likes WHERE screenshot_id = ?",
+    [id],
+  );
+  updateTag("screenshots");
+  return { liked: Number(had?.n ?? 0) === 0, likes: Number(count?.n ?? 0) };
 }
 
 // The player who added it, or any admin.
@@ -464,24 +550,8 @@ export async function deletePoll(formData: FormData) {
 
 // ---- Steam (Valheim achievements) ----
 
-export async function linkSteam(_prev: FormState, formData: FormData): Promise<FormState> {
-  const user = await requireMember();
-  const found = await resolveSteamProfile(text(formData.get("profile"), 200));
-  if ("error" in found) return { ok: false, message: found.error };
-  const taken = await queryOne<{ display_name: string }>(
-    "SELECT display_name FROM users WHERE steam_id = ? AND id != ?",
-    [found.id, user.id],
-  );
-  if (taken) {
-    return { ok: false, message: `That Steam profile is already connected to ${taken.display_name}.` };
-  }
-  await run("UPDATE users SET steam_id = ? WHERE id = ?", [found.id, user.id]);
-  revalidatePath("/dashboard", "layout");
-  return { ok: true, message: `Connected${found.name ? ` as ${found.name}` : ""}.` };
-}
-
 export async function unlinkSteam() {
   const user = await requireMember();
-  await run("UPDATE users SET steam_id = NULL WHERE id = ?", [user.id]);
+  await run("UPDATE users SET steam_id = NULL, steam_verified = NULL WHERE id = ?", [user.id]);
   revalidatePath("/dashboard", "layout");
 }

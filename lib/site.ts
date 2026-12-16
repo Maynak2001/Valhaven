@@ -13,6 +13,7 @@ export const navLinks = [
   { label: "Crew", href: "/#crew" },
   { label: "Bosses", href: "/#bosses" },
   { label: "Gallery", href: "/gallery" },
+  { label: "Updates", href: "/updates" },
   { label: "Connect", href: "/#connect" },
   { label: "Rules", href: "/#rules" },
 ];

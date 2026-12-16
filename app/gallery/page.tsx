@@ -15,7 +15,15 @@ const artwork = [
 export default async function GalleryPage() {
   const uploaded = await getScreenshots();
   const shots = [
-    ...uploaded.map((s) => ({ src: `/api/screenshot/${s.id}`, caption: s.caption, by: s.by })),
+    ...uploaded.map((s) => ({
+      src: `/api/screenshot/${s.id}`,
+      thumb: `/api/screenshot/${s.id}?s=t`,
+      caption: s.caption,
+      by: s.by,
+      id: s.id,
+      tag: s.tag,
+      likes: s.likes,
+    })),
     ...listImages("screenshots").map((src) => ({ src })),
   ];
   return (

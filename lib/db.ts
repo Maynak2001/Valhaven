@@ -40,6 +40,18 @@ const SCHEMA = `
     image      BLOB NOT NULL, -- JPEG, already shrunk by the browser
     created_at INTEGER NOT NULL -- ms since epoch
   );
+  CREATE TABLE IF NOT EXISTS screenshot_likes (
+    screenshot_id INTEGER NOT NULL REFERENCES screenshots(id) ON DELETE CASCADE,
+    user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    PRIMARY KEY (screenshot_id, user_id)
+  );
+  CREATE TABLE IF NOT EXISTS world_maps (
+    user_id  INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    world    TEXT NOT NULL,   -- the world id this map belongs to
+    explored BLOB NOT NULL,   -- gzip of a 2048x2048 bit mask (524288 bytes), 1 = explored
+    pins     TEXT NOT NULL,   -- JSON: [{ n, x, z, t }]
+    updated  INTEGER NOT NULL -- ms since epoch
+  );
   CREATE TABLE IF NOT EXISTS achievements (
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     key     TEXT NOT NULL,
@@ -119,8 +131,22 @@ async function migrate() {
     ["discord_avatar", "TEXT"], // Discord avatar hash, from the last login
     ["photo_discord", "INTEGER"], // 1 when the current photo came from Discord
     ["steam_id", "TEXT"], // 17 digit Steam id, to show Valheim achievements
+    ["steam_verified", "INTEGER"], // 1 when Steam itself confirmed it (sign in through Steam)
+    ["fav_biome", "TEXT"], // one of lib/profile-extras.ts BIOMES
+    ["playstyle", "TEXT"], // one of lib/profile-extras.ts PLAYSTYLES
+    ["hours", "INTEGER"], // hours played, typed by the player (Steam wins when linked)
+    ["base_name", "TEXT"], // name of their base
+    ["base_image", "BLOB"], // picture of the base
+    ["base_image_updated", "INTEGER"],
   ] as const) {
     if (!have.has(name)) await client.execute(`ALTER TABLE users ADD COLUMN ${name} ${type}`);
+  }
+  const shotCols = await client.execute("PRAGMA table_info(screenshots)");
+  if (!shotCols.rows.some((r) => String(r.name) === "tag")) {
+    await client.execute("ALTER TABLE screenshots ADD COLUMN tag TEXT NOT NULL DEFAULT ''");
+  }
+  if (!shotCols.rows.some((r) => String(r.name) === "thumb")) {
+    await client.execute("ALTER TABLE screenshots ADD COLUMN thumb BLOB"); // small copy for the grid
   }
   const bossCols = await client.execute("PRAGMA table_info(bosses)");
   if (!bossCols.rows.some((r) => String(r.name) === "note")) {
@@ -131,7 +157,7 @@ async function migrate() {
 // Bump this when migrate() changes. The flag lives on globalThis and survives
 // hot reloads, so without a new number a running dev server would skip the
 // new migration.
-const MIGRATION_VERSION = 11;
+const MIGRATION_VERSION = 15;
 
 function ready() {
   const done = (g.__valhavenReady ??= {});
@@ -140,7 +166,7 @@ function ready() {
 
 /** User columns without the image blob, so ordinary queries stay small. */
 export const USER_COLS =
-  "id, discord_id, username, display_name, role_title, note, is_admin, approved, created_at, image_updated, ribbon, main_character, discord_avatar, photo_discord, steam_id";
+  "id, discord_id, username, display_name, role_title, note, is_admin, approved, created_at, image_updated, ribbon, main_character, discord_avatar, photo_discord, CASE WHEN steam_verified = 1 THEN steam_id END AS steam_id, fav_biome, playstyle, hours, base_name, base_image_updated";
 
 /** All rows of a query. */
 export async function query<T>(sql: string, args: InArgs = []): Promise<T[]> {
@@ -178,5 +204,10 @@ export type UserRow = {
   main_character: string | null; // chosen by the player, see lib/skills.ts
   discord_avatar: string | null; // Discord avatar hash
   photo_discord: number | null; // 1 when the photo was taken from Discord
-  steam_id: string | null; // set when the player connected Steam
+  steam_id: string | null; // only set when Steam confirmed it (never a typed-in id)
+  fav_biome: string | null;
+  playstyle: string | null;
+  hours: number | null;
+  base_name: string | null;
+  base_image_updated: number | null; // set when the user has a base picture
 };

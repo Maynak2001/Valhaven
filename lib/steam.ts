@@ -22,40 +22,6 @@ async function getJson(u: string): Promise<{ status: number; json: any } | null>
   }
 }
 
-/**
- * Turns what a player pasted (profile link, custom name or the 17 digit id)
- * into a Steam id, after checking that the profile exists.
- */
-export async function resolveSteamProfile(
-  input: string,
-): Promise<{ id: string; name: string } | { error: string }> {
-  if (!steamConfigured()) return { error: "Steam is not set up on this site yet." };
-  const text = input.trim().replace(/\/+$/, "");
-  let id: string | null = null;
-  let vanity: string | null = null;
-
-  const profile = /steamcommunity\.com\/profiles\/(\d{17})/i.exec(text);
-  const custom = /steamcommunity\.com\/id\/([A-Za-z0-9_-]{2,64})/i.exec(text);
-  if (/^7656119\d{10}$/.test(text)) id = text;
-  else if (profile) id = profile[1];
-  else if (custom) vanity = custom[1];
-  else if (/^[A-Za-z0-9_-]{2,32}$/.test(text)) vanity = text;
-  else return { error: "Paste your Steam profile link, like https://steamcommunity.com/id/yourname" };
-
-  if (vanity) {
-    const r = await getJson(url("/ISteamUser/ResolveVanityURL/v1/", { vanityurl: vanity }));
-    if (!r) return { error: "Could not reach Steam. Try again in a minute." };
-    if (r.json?.response?.success !== 1) return { error: "Steam does not know that profile name." };
-    id = String(r.json.response.steamid);
-  }
-
-  const r = await getJson(url("/ISteamUser/GetPlayerSummaries/v2/", { steamids: id! }));
-  if (!r) return { error: "Could not reach Steam. Try again in a minute." };
-  const player = r.json?.response?.players?.[0];
-  if (!player) return { error: "No Steam profile found for that." };
-  return { id: id!, name: String(player.personaname ?? "") };
-}
-
 export type SteamAchievement = {
   id: string;
   name: string;
@@ -116,4 +82,21 @@ export async function getSteamAchievements(steamId: string): Promise<SteamResult
     },
   );
   return { state: "ok", list };
+}
+
+/** Hours the player has in Valheim, or null (no key, private "Game details", or no answer). */
+export async function getSteamHours(steamId: string): Promise<number | null> {
+  "use cache";
+  cacheLife("hours");
+  if (!steamConfigured() || !/^\d{17}$/.test(steamId)) return null;
+  const r = await getJson(
+    url("/IPlayerService/GetOwnedGames/v1/", {
+      steamid: steamId,
+      include_played_free_games: "1",
+      "appids_filter[0]": String(APP_ID),
+    }),
+  );
+  const game = r?.json?.response?.games?.[0];
+  if (!game || typeof game.playtime_forever !== "number") return null;
+  return Math.round(game.playtime_forever / 60);
 }

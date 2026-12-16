@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import AchievementsPanel from "@/components/dashboard/AchievementsPanel";
 import SectionTitle from "@/components/dashboard/SectionTitle";
 import SteamAchievements from "@/components/dashboard/SteamAchievements";
-import SteamLink from "@/components/dashboard/SteamLink";
+import Link from "next/link";
 import { requireMember } from "@/lib/auth";
 import { loadCharacters } from "@/lib/dashboard-data";
 import { loadBadges } from "@/lib/player-badges";
@@ -34,7 +34,13 @@ export default async function BadgesPart() {
               <SteamAchievements steamId={user.steam_id} who="You have" />
             </Suspense>
           )}
-          <SteamLink linkedId={user.steam_id} />
+          <p className="mt-4 text-sm text-ash/60">
+            {user.steam_id ? "Connected to Steam. " : "Connect your Steam profile to see them here. "}
+            <Link href="/dashboard/connection" className="text-paper underline underline-offset-4 hover:text-red-bright">
+              Manage on the Connection page
+            </Link>
+            .
+          </p>
         </section>
       )}
     </div>

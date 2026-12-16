@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { manageMember } from "@/app/actions";
 import Avatar from "@/components/dashboard/Avatar";
 import Badge from "@/components/dashboard/Badge";
@@ -9,7 +10,15 @@ import { query, USER_COLS, type UserRow } from "@/lib/db";
 
 export const metadata = { title: "Members" };
 
-export default async function MembersPage() {
+export default function MembersPage() {
+  return (
+    <Suspense fallback={<div className="h-96 animate-pulse bg-white/5" aria-hidden="true" />}>
+      <MembersBody />
+    </Suspense>
+  );
+}
+
+async function MembersBody() {
   const user = await requireAdmin();
   const members = await query<UserRow>(`SELECT ${USER_COLS} FROM users ORDER BY approved, id`);
   const pending = members.filter((m) => !m.approved);

@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import AuthButton from "@/components/AuthButton";
 import MobileMenu from "@/components/MobileMenu";
 import NavBackdrop from "@/components/NavBackdrop";
+import ServerBadge from "@/components/ServerBadge";
 import { navLinks, site } from "@/lib/site";
 
 // Banner outline with the V cut out and the torn lower edge (compound path).
@@ -71,6 +72,7 @@ export default function Navbar() {
               <AuthButton />
             </Suspense>
           </div>
+          <ServerBadge />
           <Link href="/#connect" className="btn-red btn-sm">
             Connect
           </Link>

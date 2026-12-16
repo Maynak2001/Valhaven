@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useState } from "react";
-import { removePhoto, setRibbon, uploadPhoto } from "@/app/actions";
+import { removeBasePhoto, removePhoto, setRibbon, uploadBasePhoto, uploadPhoto } from "@/app/actions";
 import DiscordPhotoButton from "@/components/dashboard/DiscordPhotoButton";
 import Badge from "@/components/dashboard/Badge";
 import PhotoUploader from "@/components/dashboard/PhotoUploader";
@@ -13,6 +13,7 @@ import { RIBBONS, getRibbon } from "@/lib/ribbons";
 const TABS = [
   { id: "details", label: "Details" },
   { id: "photo", label: "Photo" },
+  { id: "base", label: "Base" },
   { id: "ribbon", label: "Ribbon" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
@@ -23,6 +24,11 @@ export default function ProfileEditor({
   name: initialName,
   role: initialRole,
   note,
+  biome,
+  playstyle,
+  hours,
+  baseName,
+  basePhotoUrl,
   isAdmin,
   ribbon: savedRibbon,
   photoUrl,
@@ -31,6 +37,11 @@ export default function ProfileEditor({
   name: string;
   role: string;
   note: string;
+  biome: string;
+  playstyle: string;
+  hours: number | null;
+  baseName: string;
+  basePhotoUrl: string | null;
   isAdmin: boolean;
   ribbon: string;
   photoUrl: string | null;
@@ -106,6 +117,10 @@ export default function ProfileEditor({
             name={initialName}
             role={initialRole}
             note={note}
+            biome={biome}
+            playstyle={playstyle}
+            hours={hours}
+            baseName={baseName}
             onLive={(v) => {
               setName(v.name);
               setRole(v.role);
@@ -130,6 +145,25 @@ export default function ProfileEditor({
               hint="Wide frame (16 to 10). You can move and zoom it after choosing."
             />
             <DiscordPhotoButton available={discordPhoto} />
+          </div>
+        </div>
+
+        <div hidden={tab !== "base"}>
+          <p className="mb-5 text-sm text-ash/60">
+            A picture of your base. It shows on your crew profile. Set its name on the Details tab.
+          </p>
+          <div className="max-w-xl">
+            <PhotoUploader
+              what="base"
+              currentUrl={basePhotoUrl}
+              initial=""
+              upload={uploadBasePhoto}
+              remove={removeBasePhoto}
+              width={1280}
+              height={720}
+              aspect="aspect-video"
+              hint="Wide frame (16 to 9). You can move and zoom it after choosing."
+            />
           </div>
         </div>
 

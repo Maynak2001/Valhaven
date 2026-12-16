@@ -62,6 +62,7 @@ async function Chrome({ children }: { children: React.ReactNode }) {
   const items: NavItem[] = [
     { href: "/dashboard", label: "Overview" },
     { href: "/dashboard/server", label: "Server" },
+    { href: "/dashboard/map", label: "World map" },
     { href: "/dashboard/events", label: "Events & polls" },
     { href: "/dashboard/crew", label: "Crew" },
     { href: "/dashboard/skills", label: "Skills" },
@@ -69,6 +70,7 @@ async function Chrome({ children }: { children: React.ReactNode }) {
     { href: "/dashboard/activity", label: "Activity" },
     { href: "/dashboard/progress", label: "Progress" },
     { href: "/dashboard/screenshots", label: "Screenshots" },
+    { href: "/dashboard/connection", label: "Connection" },
     ...(user.is_admin ? [{ href: "/dashboard/members", label: "Members", count: waiting }] : []),
   ];
 

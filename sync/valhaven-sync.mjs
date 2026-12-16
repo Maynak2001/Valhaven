@@ -11,6 +11,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import readline from "node:readline/promises";
+import zlib from "node:zlib";
 import { execFileSync } from "node:child_process";
 
 const APPDATA = process.env.APPDATA || path.join(os.homedir(), ".config");
@@ -55,6 +56,80 @@ function parseSkills(buf) {
     if (ok) found = skills;
   }
   return found;
+}
+
+// ---- the explored map ------------------------------------------------------
+// For every world the character has seen, the file holds: the world id (8
+// bytes), some spawn/home points (fixed size), then the map as a ZPackage:
+// int version, int size, gzip bytes. Unzipped: int 2048, 2048*2048 bytes
+// "explored" (0/1), the same again for "explored by others", then the pins.
+// We find the gzip blocks and check the layout before the block, so we do not
+// depend on the rest of the file format.
+const MAP_PX = 2048 * 2048;
+
+function readString(b, o) {
+  let n = 0, shift = 0, byte;
+  do {
+    byte = b[o.p++];
+    n |= (byte & 0x7f) << shift;
+    shift += 7;
+  } while (byte & 0x80 && shift < 35);
+  const s = b.toString("utf8", o.p, o.p + n);
+  o.p += n;
+  return s;
+}
+
+function parseMaps(buf) {
+  const worlds = [];
+  for (let g = 72; g + 3 < buf.length; g++) {
+    if (buf[g] !== 0x1f || buf[g + 1] !== 0x8b || buf[g + 2] !== 8 || buf[g + 3] !== 0) continue;
+    const len = buf.readInt32LE(g - 4);
+    if (len < 20 || g + len > buf.length || buf.readInt32LE(g - 8) !== 8) continue;
+    let out;
+    try {
+      out = zlib.gunzipSync(buf.subarray(g, g + len), { maxOutputLength: 64 * 1024 * 1024 });
+    } catch {
+      continue;
+    }
+    if (out.length < 4 + 2 * MAP_PX + 4 || out.readInt32LE(0) !== 2048) continue;
+    const pins = [];
+    try {
+      const o = { p: 4 + 2 * MAP_PX };
+      const count = out.readInt32LE(o.p);
+      o.p += 4;
+      for (let i = 0; i < count && i < 2000; i++) {
+        const n = readString(out, o);
+        const x = out.readFloatLE(o.p), z = out.readFloatLE(o.p + 8);
+        o.p += 12;
+        const t = out.readInt32LE(o.p);
+        o.p += 5; // type + "checked"
+        o.p += 8; // who placed it
+        readString(out, o);
+        // shouts, pings, other players and random events are not worth keeping
+        if (![7, 8, 10, 11, 12].includes(t)) pins.push({ n, x: Math.round(x), z: Math.round(z), t });
+      }
+    } catch {}
+    worlds.push({ uid: buf.readBigInt64LE(g - 72).toString(), out, pins });
+  }
+  return worlds;
+}
+
+// One map for the world the site is about: everything any of this player's
+// characters explored there, packed 1 bit per pixel and gzipped (a few KB).
+function buildMap(files, uid) {
+  const bits = Buffer.alloc(MAP_PX / 8);
+  const seen = new Map();
+  let any = false;
+  for (const f of files) {
+    for (const w of parseMaps(f)) {
+      if (w.uid !== uid) continue;
+      any = true;
+      for (let i = 0; i < MAP_PX; i++) if (w.out[4 + i]) bits[i >> 3] |= 1 << (i & 7);
+      for (const p of w.pins) seen.set(`${p.t}|${p.n}|${p.x}|${p.z}`, p);
+    }
+  }
+  if (!any) return null;
+  return { world: uid, explored: zlib.gzipSync(bits, { level: 9 }).toString("base64"), pins: [...seen.values()].slice(0, 800) };
 }
 
 // ---- finding the character -------------------------------------------------
@@ -138,6 +213,16 @@ async function send(cfg, characters) {
     process.exit(0);
   }
   if (!res.ok) throw new Error(`site said ${res.status} ${await res.text()}`);
+  return res.json().catch(() => ({}));
+}
+
+async function sendMap(cfg, map) {
+  const res = await fetch(new URL("/api/map", cfg.url), {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${cfg.token}` },
+    body: JSON.stringify(map),
+  });
+  if (!res.ok) throw new Error(`map: site said ${res.status} ${await res.text()}`);
 }
 
 let lastSig = "";
@@ -150,18 +235,33 @@ async function syncOnce(cfg, force) {
   // The game may be writing a file right now; wait for it to settle.
   await new Promise((r) => setTimeout(r, 1500));
   const characters = [];
+  const files = [];
   for (const c of found) {
-    const skills = parseSkills(fs.readFileSync(c.file));
+    const data = fs.readFileSync(c.file);
+    files.push(data);
+    const skills = parseSkills(data);
     if (skills) characters.push({ name: c.name, skills });
     else console.log(`Could not read skills from ${c.name}.fch`);
   }
   if (characters.length === 0) return;
   try {
-    await send(cfg, characters);
+    const reply = await send(cfg, characters);
     lastSig = sig;
     console.log(
       `${new Date().toLocaleTimeString()}  synced ${characters.map((c) => c.name).join(", ")}`,
     );
+    // The site names the world it shows a map of; send our part of that map.
+    if (reply?.world) {
+      try {
+        const map = buildMap(files, String(reply.world));
+        if (map) {
+          await sendMap(cfg, map);
+          console.log(`  map sent (${map.pins.length} pins)`);
+        }
+      } catch (e) {
+        console.log("Map not sent:", e.message);
+      }
+    }
   } catch (e) {
     console.log("Sync failed, will retry:", e.message);
   }
@@ -252,6 +352,13 @@ async function main() {
   const cmd = process.argv[2];
   if (cmd === "parse") {
     console.log(JSON.stringify(parseSkills(fs.readFileSync(process.argv[3])), null, 1));
+  } else if (cmd === "parse-map") {
+    // For testing: which worlds are in a .fch, how much is explored, how many pins.
+    for (const w of parseMaps(fs.readFileSync(process.argv[3]))) {
+      let n = 0;
+      for (let i = 0; i < MAP_PX; i++) if (w.out[4 + i]) n++;
+      console.log(`world ${w.uid}: ${n} pixels explored, ${w.pins.length} pins`);
+    }
   } else if (cmd === "remove" || cmd === "stop") {
     uninstall(true);
     console.log("Stopped and removed. Nothing runs in the background any more.");

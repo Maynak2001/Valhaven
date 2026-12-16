@@ -63,6 +63,8 @@ export type ScreenshotRow = {
   caption: string;
   created_at: number;
   by: string | null;
+  tag: string;
+  likes: number;
 };
 
 // The cache keeps the list as a JSON string. A string always survives being
@@ -72,9 +74,10 @@ async function screenshotsJson(): Promise<string> {
   cacheTag("screenshots");
   cacheLife("hours");
   const rows = await query<ScreenshotRow>(
-    `SELECT s.id, s.user_id, s.caption, s.created_at, u.display_name AS by
+    `SELECT s.id, s.user_id, s.caption, s.created_at, s.tag, u.display_name AS by,
+            (SELECT COUNT(*) FROM screenshot_likes l WHERE l.screenshot_id = s.id) AS likes
      FROM screenshots s LEFT JOIN users u ON u.id = s.user_id
-     ORDER BY s.id DESC LIMIT 80`,
+     ORDER BY s.id DESC LIMIT 500`,
   );
   return JSON.stringify(
     rows.map((r) => ({
@@ -83,8 +86,28 @@ async function screenshotsJson(): Promise<string> {
       caption: String(r.caption ?? ""),
       created_at: Number(r.created_at),
       by: r.by === null ? null : String(r.by),
+      tag: String(r.tag ?? ""),
+      likes: Number(r.likes ?? 0),
     })),
   );
+}
+
+// Older pictures that still have no small copy (the dashboard makes them).
+export async function getMissingThumbs(limit = 30): Promise<number[]> {
+  const rows = await query<{ id: number }>(
+    "SELECT id FROM screenshots WHERE thumb IS NULL ORDER BY id DESC LIMIT ?",
+    [limit],
+  );
+  return rows.map((r) => Number(r.id));
+}
+
+// Ids of the screenshots this player has liked (not cached: it is per player).
+export async function getMyLikes(userId: number): Promise<number[]> {
+  const rows = await query<{ screenshot_id: number }>(
+    "SELECT screenshot_id FROM screenshot_likes WHERE user_id = ?",
+    [userId],
+  );
+  return rows.map((r) => Number(r.screenshot_id));
 }
 
 // Newest first. The pictures themselves come from /api/screenshot/<id>.

@@ -1,6 +1,7 @@
 import { run } from "@/lib/db";
 import { cleanSkills } from "@/lib/skills";
 import { userFromSyncToken } from "@/lib/sync-token";
+import { worldUid } from "@/lib/world-map";
 
 // Called by the Valhaven sync program on the player's PC.
 // POST { characters: [{ name, skills: [{ type, level }] }] } with
@@ -43,5 +44,6 @@ export async function POST(req: Request) {
     `DELETE FROM characters WHERE user_id = ? AND name NOT IN (${clean.map(() => "?").join(",")})`,
     [user.id, ...clean.map((c) => c.name)],
   );
-  return Response.json({ ok: true });
+  // `world` tells the sync program which world's map to send (see /api/map).
+  return Response.json({ ok: true, world: worldUid() });
 }

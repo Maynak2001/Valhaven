@@ -16,8 +16,8 @@ export default async function LeaderboardPart() {
       {skillCards.length === 0 ? (
         <p className="panel p-6 text-sm text-ash/60">
           Nobody has synced yet. Set it up on the{" "}
-          <Link href="/dashboard/skills" className="text-paper underline underline-offset-4">
-            Skills page
+          <Link href="/dashboard/connection" className="text-paper underline underline-offset-4">
+            Connection page
           </Link>{" "}
           and the ranking appears here.
         </p>

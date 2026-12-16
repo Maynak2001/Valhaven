@@ -21,7 +21,12 @@ export default async function Home() {
   const communityImage = firstImage("images/community");
   // Pictures the crew added on the dashboard, then any files in public/screenshots.
   const screenshots = [
-    ...uploaded.map((s) => ({ src: `/api/screenshot/${s.id}`, caption: s.caption, by: s.by })),
+    ...uploaded.map((s) => ({
+      src: `/api/screenshot/${s.id}`,
+      thumb: `/api/screenshot/${s.id}?s=t`,
+      caption: s.caption,
+      by: s.by,
+    })),
     ...listImages("screenshots").map((src) => ({ src })),
   ];
   const artwork = [

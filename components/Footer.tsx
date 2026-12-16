@@ -1,4 +1,5 @@
 import { navLinks, site } from "@/lib/site";
+import { SITE_VERSION } from "@/lib/updates";
 
 export default function Footer() {
   return (
@@ -17,7 +18,7 @@ export default function Footer() {
           ))}
         </ul>
         <p className="mt-8 text-xs text-ash/70">
-          {site.name} is a private fan page. Not affiliated with Iron Gate
+          Version {SITE_VERSION}. {site.name} is a private fan page. Not affiliated with Iron Gate
           Studio, Iron Gate AB or Coffee Stain Publishing.
         </p>
       </div>

@@ -18,6 +18,7 @@ import { getScreenshots } from "@/lib/data";
 import { query, queryOne, USER_COLS, type UserRow } from "@/lib/db";
 import { loadBadges } from "@/lib/player-badges";
 import { getRibbon } from "@/lib/ribbons";
+import { getSteamHours } from "@/lib/steam";
 import { SKILL_NAMES, parseSkills } from "@/lib/skills";
 import { bosses } from "@/lib/site";
 
@@ -79,7 +80,7 @@ async function Profile({ params }: { params: Promise<{ id: string }> }) {
   const { shown, count } = shownOf(id, who.main_character);
   const skills = shown ? parseSkills(shown.skills) : [];
 
-  const [marked, mine, activity, going, badges] = await Promise.all([
+  const [marked, mine, activity, going, badges, steamHours] = await Promise.all([
     query<{ slug: string; at: string | null; note: string | null }>(
       "SELECT slug, defeated_at AS at, note FROM bosses WHERE defeated_by = ? AND defeated = 1",
       [id],
@@ -91,7 +92,9 @@ async function Profile({ params }: { params: Promise<{ id: string }> }) {
     ),
     plannedEvents(id),
     loadBadges(who, Object.fromEntries(skills.map((s) => [s.type, s.level])), !!shown, false),
+    who.steam_id ? getSteamHours(who.steam_id) : Promise.resolve(null),
   ]);
+  const hours = steamHours ?? who.hours;
   const shots = mine.filter((s) => s.user_id === id);
   const earned = badges.filter((b) => b.earnedAt !== null).length;
   const ribbon = getRibbon(who.ribbon);
@@ -105,6 +108,14 @@ async function Profile({ params }: { params: Promise<{ id: string }> }) {
     ["Screenshots", String(shots.length)],
     ["Skill rank", rank ? `#${rank} of ${ranking.length}` : "-"],
   ];
+
+  const facts = (
+    [
+      ["Favourite biome", who.fav_biome],
+      ["Playstyle", who.playstyle],
+      ["Hours played", hours === null || hours === undefined ? null : `${hours.toLocaleString("en-GB")}${steamHours !== null ? " (Steam)" : ""}`],
+    ] as [string, string | null][]
+  ).filter((f): f is [string, string] => !!f[1]);
 
   return (
     <div className="space-y-14">
@@ -152,6 +163,16 @@ async function Profile({ params }: { params: Promise<{ id: string }> }) {
         <p className="mt-3 text-xs text-ash/50">
           In the crew since {joined.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}
         </p>
+        {facts.length > 0 && (
+          <ul className="mt-5 flex flex-wrap gap-2">
+            {facts.map(([label, value]) => (
+              <li key={label} className="border border-red/30 bg-black/30 px-4 py-2 text-sm">
+                <span className="font-display text-xs tracking-[0.2em] text-red-bright/80">{label}</span>
+                <span className="ml-3 text-paper">{value}</span>
+              </li>
+            ))}
+          </ul>
+        )}
         <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
           {stats.map(([label, value]) => (
             <div key={label} className="panel border-t-2 border-t-paper/30 p-4 sm:p-5">
@@ -161,6 +182,26 @@ async function Profile({ params }: { params: Promise<{ id: string }> }) {
           ))}
         </dl>
       </section>
+
+      {(who.base_image_updated || who.base_name) && (
+        <section>
+          <SectionTitle hint="Where they live in the world.">Home base</SectionTitle>
+          <figure className="panel overflow-hidden">
+            {who.base_image_updated ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={`/api/base-image/${who.id}?v=${who.base_image_updated}`}
+                alt={who.base_name ?? "Their base"}
+                loading="lazy"
+                className="aspect-video w-full object-cover"
+              />
+            ) : null}
+            {who.base_name && (
+              <figcaption className="px-5 py-4 font-serif text-2xl italic text-paper">{who.base_name}</figcaption>
+            )}
+          </figure>
+        </section>
+      )}
 
       {/* WHAT THEY ARE UP TO */}
       <section>
@@ -249,9 +290,12 @@ async function Profile({ params }: { params: Promise<{ id: string }> }) {
           <ScreenshotGallery
             shots={shots.map((s) => ({
               src: `/api/screenshot/${s.id}`,
+              thumb: `/api/screenshot/${s.id}?s=t`,
               caption: s.caption,
               by: s.by,
               id: s.id,
+              tag: s.tag,
+              likes: s.likes,
               canDelete: isMe || !!viewer.is_admin,
             }))}
           />

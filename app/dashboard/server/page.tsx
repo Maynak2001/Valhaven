@@ -6,16 +6,26 @@ import { requireMember } from "@/lib/auth";
 
 export const metadata = { title: "Server" };
 
-export default async function ServerPage() {
+async function ServerBody() {
   await requireMember();
   return (
-    <div className="space-y-8">
-      <SectionTitle hint="Is the Valheim server up, who is on it, and how it did lately.">Server</SectionTitle>
-      <Suspense fallback={null}>
+    <>
+      <Suspense fallback={<div className="h-28 animate-pulse bg-white/5" aria-hidden="true" />}>
         <ServerStatus />
       </Suspense>
       <Suspense fallback={<div className="h-96 animate-pulse bg-white/5" aria-hidden="true" />}>
         <UptimeChart />
+      </Suspense>
+    </>
+  );
+}
+
+export default function ServerPage() {
+  return (
+    <div className="space-y-8">
+      <SectionTitle hint="Is the Valheim server up, who is on it, and how it did lately.">Server</SectionTitle>
+      <Suspense fallback={<div className="h-96 animate-pulse bg-white/5" aria-hidden="true" />}>
+        <ServerBody />
       </Suspense>
     </div>
   );
